@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Area,
   AreaChart,
@@ -22,7 +22,7 @@ import { compact, integer, money, sizeText } from '../data'
 import { languageName } from '../lang'
 import { navigate } from '../router'
 
-const CHART_COLORS = ['var(--chart-accent)', 'var(--chart-teal)', 'var(--chart-amber)', 'var(--chart-slate)']
+const CHART_COLORS = ['var(--chart-accent)', 'var(--chart-teal)', 'var(--chart-blue)', 'var(--chart-slate)']
 
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number | string; name?: string; payload?: { name?: string } }>; label?: string | number }) {
   if (!active || !payload?.length) return null
@@ -48,13 +48,26 @@ function DonutTooltip({ active, payload, total }: { active?: boolean; payload?: 
   )
 }
 
-function truncate(name: string): string {
-  return name.length > 22 ? `${name.slice(0, 21)}...` : name
+function truncate(name: string, max = 22): string {
+  return name.length > max ? `${name.slice(0, max - 1)}...` : name
+}
+
+function useNarrow(breakpoint = 560): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= breakpoint)
+  useEffect(() => {
+    const media = window.matchMedia(`(max-width: ${breakpoint}px)`)
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [breakpoint])
+  return narrow
 }
 
 export function HBarChart({ title, data, color = 'var(--chart-accent)', names, linkFor }: { title: string; data: CountEntry[]; color?: string; names?: Record<string, string>; linkFor?: (name: string) => string | null }) {
+  const narrow = useNarrow()
   const rows = data.map((entry) => ({ ...entry, label: names?.[entry.name] || entry.name }))
-  const height = Math.min(Math.max(rows.length * 26 + 30, 160), 460)
+  const height = Math.min(rows.length * 28 + 34, 460)
   const clickBar = (payload: unknown) => {
     if (!linkFor) return
     const name = (payload as { name?: string })?.name || ((payload as { payload?: { name?: string } })?.payload?.name)
@@ -73,11 +86,11 @@ export function HBarChart({ title, data, color = 'var(--chart-accent)', names, l
             <YAxis
               dataKey="label"
               type="category"
-              width={150}
+              width={narrow ? 104 : 180}
               tick={{ fill: 'var(--text-soft)', fontSize: 12 }}
               tickLine={false}
               axisLine={false}
-              tickFormatter={truncate}
+              tickFormatter={(name: string) => truncate(name, narrow ? 14 : 26)}
             />
             <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--hover-bg)' }} />
             <Bar dataKey="count" fill={color} radius={[0, 4, 4, 0]} maxBarSize={12} isAnimationActive={false} onClick={clickBar} className={linkFor ? 'clickable-bar' : undefined}>
@@ -174,7 +187,7 @@ function PriceRatingScatter({ data }: { data: Array<{ price: number; rating: num
             <YAxis dataKey="rating" type="number" domain={[1, 5]} tick={{ fill: 'var(--text-soft)', fontSize: 12 }} tickLine={false} axisLine={false} width={34} />
             <ZAxis dataKey="reviews" range={[18, 180]} />
             <Tooltip
-              cursor={{ stroke: 'var(--chart-amber)' }}
+              cursor={{ stroke: 'var(--chart-blue)' }}
               content={({ active, payload }) => active && payload?.length ? (
                 <div className="chart-tooltip">
                   <strong>{payload[0].payload.title}</strong>
@@ -182,7 +195,7 @@ function PriceRatingScatter({ data }: { data: Array<{ price: number; rating: num
                 </div>
               ) : null}
             />
-            <Scatter data={data} fill="var(--chart-amber)" fillOpacity={0.6} isAnimationActive={false} />
+            <Scatter data={data} fill="var(--chart-blue)" fillOpacity={0.6} isAnimationActive={false} />
           </ScatterChart>
         </ResponsiveContainer>
       </div>
@@ -265,7 +278,7 @@ export default function Insights({ products, stats }: { products: Product[]; sta
       <h2 className="section-heading">Pricing</h2>
       <div className="charts-grid">
         <HBarChart title="Price distribution" data={stats.priceBuckets} color="var(--chart-teal)" linkFor={priceBucketLink} />
-        <HBarChart title="Discount depth" data={stats.discountBuckets} color="var(--chart-amber)" linkFor={discountBucketLink} />
+        <HBarChart title="Discount depth" data={stats.discountBuckets} color="var(--chart-blue)" linkFor={discountBucketLink} />
         <PriceRatingScatter data={scatterData} />
       </div>
 
@@ -279,11 +292,11 @@ export default function Insights({ products, stats }: { products: Product[]; sta
       <div className="charts-grid">
         <HBarChart title="Top genres" data={stats.topGenres} linkFor={(name) => `/?genre=${encodeURIComponent(name)}`} />
         <HBarChart title="Top tags" data={stats.topTags} color="var(--chart-teal)" linkFor={(name) => `/advanced?tag=${encodeURIComponent(name)}`} />
-        <HBarChart title="Top developers" data={stats.topDevelopers} color="var(--chart-amber)" linkFor={(name) => `/advanced?dev=${encodeURIComponent(name)}`} />
+        <HBarChart title="Top developers" data={stats.topDevelopers} color="var(--chart-blue)" linkFor={(name) => `/advanced?dev=${encodeURIComponent(name)}`} />
         <HBarChart title="Top publishers" data={stats.topPublishers} color="var(--chart-slate)" linkFor={(name) => `/advanced?pub=${encodeURIComponent(name)}`} />
         <HBarChart title="Top series" data={stats.topSeries} linkFor={(name) => `/advanced?series=${encodeURIComponent(name)}`} />
         <HBarChart title="Top features" data={stats.topFeatures} color="var(--chart-teal)" linkFor={(name) => `/advanced?feature=${encodeURIComponent(name)}`} />
-        <HBarChart title="Technologies" data={stats.technologies} color="var(--chart-amber)" linkFor={(name) => `/advanced?tech=${encodeURIComponent(name)}`} />
+        <HBarChart title="Technologies" data={stats.technologies} color="var(--chart-blue)" linkFor={(name) => `/advanced?tech=${encodeURIComponent(name)}`} />
         <HBarChart title="Languages" data={stats.languages} color="var(--chart-slate)" names={languageNames} linkFor={(name) => `/advanced?lang=${encodeURIComponent(name)}`} />
       </div>
     </div>

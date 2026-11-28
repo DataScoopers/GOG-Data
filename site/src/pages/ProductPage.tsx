@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Copy, ExternalLink, LifeBuoy, MessageSquare, Monitor } from 'lucide-react'
+import { ChevronDown, Copy, ExternalLink, LifeBuoy, MessageSquare, Monitor } from 'lucide-react'
 import { SiApple, SiGogdotcom, SiLinux, SiPcgamingwiki, SiProtondb } from '@icons-pack/react-simple-icons'
 import type { PricePoint, Product, ProductDetails, Stats } from '../data'
 import { integer, loadDetails, loadPriceHistory, money, sizeText, typeLabel } from '../data'
@@ -87,15 +87,24 @@ function ChipGroup({ title, items, buildLink, buildTitle }: { title: string; ite
   )
 }
 
+function Notes({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const long = text.length > 240
+  return (
+    <div className="requirement-notes">
+      <h3>Notes</h3>
+      <p className={expanded || !long ? '' : 'clamped'}>{text}</p>
+      {long ? (
+        <button type="button" className="notes-toggle" onClick={() => setExpanded((value) => !value)}>
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function Requirements({ details }: { details: ProductDetails | null | undefined }) {
-  if (details === undefined) {
-    return (
-      <section className="chip-group">
-        <h2>System requirements</h2>
-        <p className="muted-line">Loading requirements.</p>
-      </section>
-    )
-  }
+  if (details === undefined) return null
   const requirements = details?.requirements || []
   const additional = details?.additionalRequirements || null
   if (!requirements.length && !additional) return null
@@ -107,35 +116,37 @@ function Requirements({ details }: { details: ProductDetails | null | undefined 
     if (requirement.type === 'recommended') group.recommended.push(requirement.text)
     else group.minimum.push(requirement.text)
   }
+  const entries = [...groups.entries()]
   return (
-    <section className="chip-group">
-      <h2>System requirements</h2>
-      <div className="requirements-grid">
-        {[...groups.entries()].map(([osName, group]) => (
-          <div key={osName} className="card requirement-card">
+    <details className="requirements-details">
+      <summary>
+        <span className="requirements-title">System requirements</span>
+        {entries.length ? <span className="requirements-hint">{entries.map(([osName]) => osName).join(', ')}</span> : null}
+        <ChevronDown size={16} aria-hidden="true" className="requirements-chevron" />
+      </summary>
+      <div className="requirements-body">
+        {entries.map(([osName, group]) => (
+          <div key={osName} className="requirement-os">
             <h3>{osName}</h3>
-            {group.minimum.map((text, index) => (
-              <div key={`min-${index}`} className="requirement-block">
-                <h4>Minimum</h4>
-                <p>{text}</p>
-              </div>
-            ))}
-            {group.recommended.map((text, index) => (
-              <div key={`rec-${index}`} className="requirement-block">
-                <h4>Recommended</h4>
-                <p>{text}</p>
-              </div>
-            ))}
+            <div className="requirement-cols">
+              {group.minimum.map((text, index) => (
+                <div key={`min-${index}`} className="requirement-block">
+                  <h4>Minimum</h4>
+                  <p>{text}</p>
+                </div>
+              ))}
+              {group.recommended.map((text, index) => (
+                <div key={`rec-${index}`} className="requirement-block">
+                  <h4>Recommended</h4>
+                  <p>{text}</p>
+                </div>
+              ))}
+            </div>
           </div>
         ))}
+        {additional ? <Notes text={additional} /> : null}
       </div>
-      {additional ? (
-        <div className="requirement-notes">
-          <h3>Additional notes</h3>
-          <p>{additional}</p>
-        </div>
-      ) : null}
-    </section>
+    </details>
   )
 }
 
@@ -350,15 +361,15 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
             <span className="muted-label">Developers</span>
             {product.developers.length ? product.developers.map((dev, index) => (
               <span key={dev}>
-                {index > 0 ? ', ' : ''}
                 <Link className="cell-link" to={`/advanced?dev=${encodeURIComponent(dev)}`} title={`Search games by ${dev}`}>{dev}</Link>
+                {index < product.developers.length - 1 ? ',' : ''}
               </span>
             )) : 'Unknown'}
             <span className="muted-label">Publishers</span>
             {product.publishers.length ? product.publishers.map((pub, index) => (
               <span key={pub}>
-                {index > 0 ? ', ' : ''}
                 <Link className="cell-link" to={`/advanced?pub=${encodeURIComponent(pub)}`} title={`Search games published by ${pub}`}>{pub}</Link>
+                {index < product.publishers.length - 1 ? ',' : ''}
               </span>
             )) : 'Unknown'}
           </p>
@@ -389,18 +400,6 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
 
           <PriceHistory product={product} stats={stats} />
 
-          <ProductRow
-            title={`More in ${product.seriesName}`}
-            items={product.seriesName ? seriesRow.items : []}
-            viewAll={seriesRow.total > seriesRow.items.length ? { count: seriesRow.total, to: `/advanced?series=${encodeURIComponent(product.seriesName || '')}` } : undefined}
-          />
-          <ProductRow
-            title={`More from ${product.developers[0] || ''}`}
-            items={product.developers.length ? developerRow.items : []}
-            viewAll={developerRow.total > developerRow.items.length ? { count: developerRow.total, to: `/advanced?dev=${encodeURIComponent(product.developers[0] || '')}` } : undefined}
-          />
-          <ProductRow title="Similar games" items={similar} />
-
           <ChipGroup title="Genres" items={product.genres} buildLink={(item) => `/?genre=${encodeURIComponent(item)}`} buildTitle={(item) => `Search ${item} games`} />
           <ChipGroup title="Tags" items={product.tags} buildLink={(item) => `/advanced?tag=${encodeURIComponent(item)}`} buildTitle={(item) => `Search games tagged ${item}`} />
           <ChipGroup title="Features" items={product.features} buildLink={(item) => `/advanced?feature=${encodeURIComponent(item)}`} buildTitle={(item) => `Search games with ${item}`} />
@@ -418,6 +417,18 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
           ) : null}
 
           <Requirements details={details} />
+
+          <ProductRow
+            title={`More in ${product.seriesName}`}
+            items={product.seriesName ? seriesRow.items : []}
+            viewAll={seriesRow.total > seriesRow.items.length ? { count: seriesRow.total, to: `/advanced?series=${encodeURIComponent(product.seriesName || '')}` } : undefined}
+          />
+          <ProductRow
+            title={`More from ${product.developers[0] || ''}`}
+            items={product.developers.length ? developerRow.items : []}
+            viewAll={developerRow.total > developerRow.items.length ? { count: developerRow.total, to: `/advanced?dev=${encodeURIComponent(product.developers[0] || '')}` } : undefined}
+          />
+          <ProductRow title="Similar games" items={similar} />
         </div>
       </div>
     </div>

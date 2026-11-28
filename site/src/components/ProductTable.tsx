@@ -11,18 +11,19 @@ interface Column {
   key: SortKey | null
   label: string
   numeric?: boolean
+  className?: string
 }
 
 const COLUMNS: Column[] = [
-  { key: 'title', label: 'Title' },
-  { key: null, label: 'Type' },
+  { key: 'title', label: 'Title', className: 'col-title' },
+  { key: null, label: 'Type', className: 'col-type' },
   { key: 'price', label: 'Price', numeric: true },
-  { key: 'discount', label: 'Discount', numeric: true },
+  { key: 'discount', label: 'Discount', numeric: true, className: 'col-discount' },
   { key: 'rating', label: 'Rating', numeric: true },
-  { key: 'reviews', label: 'Reviews', numeric: true },
+  { key: 'reviews', label: 'Reviews', numeric: true, className: 'col-reviews' },
   { key: 'release', label: 'Release', numeric: true },
-  { key: null, label: 'Platforms' },
-  { key: null, label: 'Developer' },
+  { key: null, label: 'Platforms', className: 'col-platforms' },
+  { key: null, label: 'Developer', className: 'col-developer' },
 ]
 
 export function ProductTable({ products, query }: { products: Product[]; query: string }) {
@@ -49,7 +50,7 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
               return (
                 <th
                   key={column.label}
-                  className={column.numeric ? 'num' : ''}
+                  className={[column.numeric ? 'num' : '', column.className || ''].join(' ').trim()}
                   aria-sort={active ? (activeDir === 'asc' ? 'ascending' : 'descending') : undefined}
                 >
                   {column.key === null ? (
@@ -72,7 +73,7 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
         <tbody>
           {products.map((product) => (
             <tr key={product.id}>
-              <td>
+              <td className="col-title">
                 <div className="table-title">
                   {product.cover ? (
                     <CoverImage product={product} width={30} height={40} />
@@ -85,17 +86,17 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
                   </div>
                 </div>
               </td>
-              <td><Link className="cell-link" to={`/?type=${product.type}`}>{typeLabel(product.type)}</Link></td>
+              <td className="col-type"><Link className="cell-link" to={`/?type=${product.type}`}>{typeLabel(product.type)}</Link></td>
               <td className="num">
                 <strong className="table-price">{money(product.price)}</strong>
                 {product.discount ? <span className="discount-badge inline">-{product.discount}%</span> : null}
               </td>
-              <td className="num">{product.discount ? `${product.discount}%` : '-'}</td>
+              <td className="num col-discount">{product.discount ? `${product.discount}%` : '-'}</td>
               <td className="num">{product.rating === null ? '-' : product.rating.toFixed(1)}</td>
-              <td className="num">{product.reviews ? integer(product.reviews) : '-'}</td>
+              <td className="num col-reviews">{product.reviews ? integer(product.reviews) : '-'}</td>
               <td className="num">{product.releaseDate || 'Unknown'}</td>
-              <td><PlatformIcons product={product} /></td>
-              <td>{product.developers.length ? product.developers.slice(0, 2).map((dev, index) => (
+              <td className="col-platforms"><PlatformIcons product={product} /></td>
+              <td className="col-developer">{product.developers.length ? product.developers.slice(0, 2).map((dev, index) => (
                 <span key={dev}>{index > 0 ? ', ' : ''}<Link className="cell-link" to={`/advanced?dev=${encodeURIComponent(dev)}`}>{dev}</Link></span>
               )) : 'Unknown'}</td>
             </tr>

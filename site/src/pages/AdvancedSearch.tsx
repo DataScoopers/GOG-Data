@@ -1,5 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, type ReactNode } from 'react'
-import { Monitor } from 'lucide-react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown, Monitor, SlidersHorizontal } from 'lucide-react'
 import { SiApple, SiLinux } from '@icons-pack/react-simple-icons'
 import type { Product, Stats } from '../data'
 import { integer } from '../data'
@@ -28,6 +28,11 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
   }, [])
 
   const rawFilters = useMemo(() => filtersFromParams(params), [params])
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeCount = useMemo(() => Object.entries(rawFilters).filter(([key, value]) => {
+    if (key === 'sort' || key === 'dir') return false
+    return Array.isArray(value) ? value.length > 0 : value !== ''
+  }).length, [rawFilters])
   const deferredQuery = useDeferredValue(rawFilters.q)
   const filters = useMemo(() => ({ ...rawFilters, q: deferredQuery }), [rawFilters, deferredQuery])
   const filtered = useFiltered(products, filters)
@@ -53,7 +58,17 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
 
   return (
     <div className="container advanced-layout">
-      <aside className="advanced-sidebar">
+      <button
+        type="button"
+        className="filters-toggle"
+        aria-expanded={filtersOpen}
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        Filters{activeCount ? ` (${activeCount})` : ''}
+        <ChevronDown size={16} aria-hidden="true" className="filters-toggle-chevron" />
+      </button>
+      <aside className={`advanced-sidebar${filtersOpen ? ' open' : ''}`}>
         <div className="advanced-sidebar-head">
           <h2>Filters</h2>
           <button type="button" className="button secondary small" onClick={reset}>Reset</button>
