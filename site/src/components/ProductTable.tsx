@@ -1,62 +1,99 @@
-import { ArrowUp, ArrowUpDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { Product } from '../data'
 import { integer, money, typeLabel } from '../data'
+import { Link, useRoute } from '../router'
+import type { SortKey } from '../search'
+import { resolveSort, sortDef } from '../search'
+import { PlatformIcons } from './PlatformIcons'
 
-function platformText(product: Product): string {
-  const names = []
-  if (product.windows) names.push('Windows')
-  if (product.macos) names.push('macOS')
-  if (product.linux) names.push('Linux')
-  return names.join(', ') || 'Unknown'
+interface Column {
+  key: SortKey | null
+  label: string
+  numeric?: boolean
 }
 
-function SortButton({ label, mode, sortMode, onSort }: { label: string; mode: string; sortMode: string; onSort: (mode: string) => void }) {
-  const active = sortMode === mode
-  return (
-    <button className={`sort-button ${active ? 'active' : ''}`} type="button" onClick={() => onSort(mode)}>
-      {label}
-      {active ? <ArrowUp size={12} /> : <ArrowUpDown size={12} />}
-    </button>
-  )
-}
+const COLUMNS: Column[] = [
+  { key: 'title', label: 'Title' },
+  { key: null, label: 'Type' },
+  { key: 'price', label: 'Price', numeric: true },
+  { key: 'discount', label: 'Discount', numeric: true },
+  { key: 'rating', label: 'Rating', numeric: true },
+  { key: 'reviews', label: 'Reviews', numeric: true },
+  { key: 'release', label: 'Release', numeric: true },
+  { key: null, label: 'Platforms' },
+  { key: null, label: 'Developer' },
+]
 
-export function ProductTable({ products, onSelect, sortMode, onSort }: { products: Product[]; onSelect: (product: Product) => void; sortMode: string; onSort: (mode: string) => void }) {
+export function ProductTable({ products, query }: { products: Product[]; query: string }) {
+  const { params, setParams } = useRoute()
+  const sortParam = params.get('sort') || ''
+  const dirParam = params.get('dir') || ''
+  const { key: activeKey, dir: activeDir } = resolveSort({ q: query, sort: sortParam, dir: dirParam })
+
+  const clickSort = (key: SortKey) => {
+    if (key === activeKey) {
+      setParams({ sort: key, dir: activeDir === 'asc' ? 'desc' : 'asc' })
+    } else {
+      setParams({ sort: key, dir: undefined })
+    }
+  }
+
   return (
     <div className="table-wrap">
       <table className="product-table">
         <thead>
           <tr>
-            <th><SortButton label="Title" mode="title" sortMode={sortMode} onSort={onSort} /></th>
-            <th><SortButton label="Type" mode="relevance" sortMode={sortMode} onSort={onSort} /></th>
-            <th><SortButton label="Price" mode="price-low" sortMode={sortMode} onSort={onSort} /></th>
-            <th><SortButton label="Rating" mode="rating" sortMode={sortMode} onSort={onSort} /></th>
-            <th><SortButton label="Release" mode="newest" sortMode={sortMode} onSort={onSort} /></th>
-            <th>Platforms</th>
-            <th>Developer</th>
+            {COLUMNS.map((column) => {
+              const active = column.key !== null && column.key === activeKey
+              return (
+                <th
+                  key={column.label}
+                  className={column.numeric ? 'num' : ''}
+                  aria-sort={active ? (activeDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  {column.key === null ? (
+                    column.label
+                  ) : (
+                    <button className={`sort-button${active ? ' active' : ''}`} type="button" onClick={() => clickSort(column.key as SortKey)}>
+                      {column.label}
+                      {active ? (
+                        activeDir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />
+                      ) : (
+                        <ArrowUpDown size={13} className="sort-faint" />
+                      )}
+                    </button>
+                  )}
+                </th>
+              )
+            })}
           </tr>
         </thead>
         <tbody>
           {products.map((product) => (
-            <tr key={product.id} onClick={() => onSelect(product)} tabIndex={0} onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') onSelect(product)
-            }}>
+            <tr key={product.id}>
               <td>
                 <div className="table-title">
-                  {product.cover ? <img src={product.cover} alt="" loading="lazy" referrerPolicy="no-referrer" /> : null}
+                  {product.cover ? (
+                    <img src={product.cover} alt="" loading="lazy" referrerPolicy="no-referrer" width={30} height={40} />
+                  ) : (
+                    <span className="table-cover-fallback" aria-hidden="true">{product.title.slice(0, 1)}</span>
+                  )}
                   <div>
-                    <strong>{product.title}</strong>
+                    <Link to={`/product/${product.id}`} className="table-link"><strong>{product.title}</strong></Link>
                     <span>{product.seriesName || product.slug}</span>
                   </div>
                 </div>
               </td>
               <td>{typeLabel(product.type)}</td>
-              <td>
+              <td className="num">
                 <strong className="table-price">{money(product.price)}</strong>
-                {product.discount ? <span className="table-discount">-{product.discount}%</span> : null}
+                {product.discount ? <span className="discount-badge inline">-{product.discount}%</span> : null}
               </td>
-              <td>{product.rating === null ? 'Unrated' : `${product.rating.toFixed(1)} · ${integer(product.reviews)}`}</td>
-              <td>{product.releaseDate || 'Unknown'}</td>
-              <td>{platformText(product)}</td>
+              <td className="num">{product.discount ? `${product.discount}%` : '-'}</td>
+              <td className="num">{product.rating === null ? '-' : product.rating.toFixed(1)}</td>
+              <td className="num">{product.reviews ? integer(product.reviews) : '-'}</td>
+              <td className="num">{product.releaseDate || 'Unknown'}</td>
+              <td><PlatformIcons product={product} /></td>
               <td>{product.developers.slice(0, 2).join(', ') || 'Unknown'}</td>
             </tr>
           ))}
@@ -64,4 +101,8 @@ export function ProductTable({ products, onSelect, sortMode, onSort }: { product
       </table>
     </div>
   )
+}
+
+export function defaultDirLabel(key: string): string {
+  return sortDef(key).defaultDir
 }
