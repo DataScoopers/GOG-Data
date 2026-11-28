@@ -37,6 +37,8 @@ PRODUCTS_SCHEMA = pa.schema(
         ("store_url", pa.string()),
         ("support_url", pa.string()),
         ("forum_url", pa.string()),
+        ("pcgamingwiki_url", pa.string()),
+        ("protondb_search_url", pa.string()),
         ("checkout_url", pa.string()),
         ("cover_horizontal_url", pa.string()),
         ("cover_vertical_url", pa.string()),

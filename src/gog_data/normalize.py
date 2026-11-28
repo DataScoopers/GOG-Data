@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import quote_plus
 
 from .crawl import read_json_gz
 
@@ -264,12 +265,26 @@ def product_row(
     in_development = v2_item.get("inDevelopment", {}) if v2_item else {}
     reviews_count = parse_int(catalog_product.get("reviewsCount"))
     reviews_rating = parse_review_rating(catalog_product.get("reviewsRating")) if reviews_count else None
+    product_id = parse_int(catalog_product.get("id"))
+    product_type = str(catalog_product.get("productType") or "").lower() or None
+    title = catalog_product.get("title") or v2_product.get("title")
+    game_like = product_type in {"game", "pack"}
+    pcgamingwiki_url = (
+        f"https://www.pcgamingwiki.com/api/gog.php?page={product_id}"
+        if product_id and game_like
+        else None
+    )
+    protondb_search_url = (
+        f"https://www.protondb.com/search?q={quote_plus(title)}"
+        if title and game_like and os_windows
+        else None
+    )
 
     return {
-        "product_id": parse_int(catalog_product.get("id")),
+        "product_id": product_id,
         "slug": catalog_product.get("slug"),
-        "title": catalog_product.get("title") or v2_product.get("title"),
-        "product_type": str(catalog_product.get("productType") or "").lower() or None,
+        "title": title,
+        "product_type": product_type,
         "product_state": catalog_product.get("productState"),
         "release_status": v2_item.get("releaseStatus") if v2_item else None,
         "bundle_type": v2_item.get("bundleType") if v2_item else None,
@@ -301,6 +316,8 @@ def product_row(
         "store_url": catalog_product.get("storeLink") or item_links.get("store", {}).get("href"),
         "support_url": item_links.get("support", {}).get("href"),
         "forum_url": item_links.get("forum", {}).get("href"),
+        "pcgamingwiki_url": pcgamingwiki_url,
+        "protondb_search_url": protondb_search_url,
         "checkout_url": product_links.get("checkout", {}).get("href"),
         "cover_horizontal_url": catalog_product.get("coverHorizontal"),
         "cover_vertical_url": catalog_product.get("coverVertical"),

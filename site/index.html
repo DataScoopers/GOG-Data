@@ -6,6 +6,20 @@
     <meta name="description" content="Search and visualize public GOG store metadata." />
     <title>GOG Data Explorer</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <script>
+      (() => {
+        try {
+          const stored = window.localStorage.getItem('gog-data-theme')
+          const preference = stored === 'light' || stored === 'dark' ? stored : 'auto'
+          const dark = preference === 'dark' || (preference === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          const theme = dark ? 'dark' : 'light'
+          document.documentElement.dataset.theme = theme
+          document.documentElement.style.colorScheme = theme
+        } catch {
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

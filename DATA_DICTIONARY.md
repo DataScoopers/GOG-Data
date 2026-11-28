@@ -45,6 +45,8 @@ One row per product returned by the storefront catalog. Includes games, packs, D
 | store_url | store page URL |
 | support_url | support page URL |
 | forum_url | forum URL |
+| pcgamingwiki_url | PCGamingWiki resolver URL for the GOG product ID |
+| protondb_search_url | ProtonDB title search URL for Windows games and packs |
 | checkout_url | checkout URL |
 | cover_horizontal_url | horizontal cover image URL |
 | cover_vertical_url | vertical cover image URL |

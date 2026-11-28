@@ -8,16 +8,27 @@ export interface YearEntry {
   count: number
 }
 
+export interface PriceHistorySummary {
+  productCount: number
+  firstDate: string | null
+  lastDate: string | null
+}
+
 export interface Stats {
   productCount: number
   gamePackCount: number
   forSaleCount: number
   freeCount: number
   onSaleCount: number
+  inDevelopmentCount: number
+  dosboxCount: number
+  seriesCount: number
+  requirementCount: number
   typeCounts: CountEntry[]
   stateCounts: CountEntry[]
   osCounts: CountEntry[]
   releaseYears: YearEntry[]
+  upcomingReleaseCount: number
   priceBuckets: CountEntry[]
   discountBuckets: CountEntry[]
   ratingBuckets: CountEntry[]
@@ -25,8 +36,12 @@ export interface Stats {
   topTags: CountEntry[]
   topDevelopers: CountEntry[]
   topPublishers: CountEntry[]
+  topSeries: CountEntry[]
+  topFeatures: CountEntry[]
+  technologies: CountEntry[]
   ageRatings: CountEntry[]
   languages: CountEntry[]
+  priceHistory: PriceHistorySummary
   price: {
     min: number | null
     max: number | null
@@ -46,6 +61,12 @@ export interface Payload {
   products: unknown[][]
   stats: Stats
   snapshotDate?: string
+}
+
+export interface Requirement {
+  os: string
+  type: string
+  text: string
 }
 
 export interface Product {
@@ -72,7 +93,30 @@ export interface Product {
   genres: string[]
   tags: string[]
   languages: string[]
+  releaseStatus: string | null
+  inDevelopment: boolean
+  usesDosbox: boolean
+  seriesName: string | null
+  supportUrl: string | null
+  forumUrl: string | null
+  ageRatings: string[]
+  features: string[]
+  technologies: string[]
+  requirements: Requirement[]
+  additionalRequirements: string | null
+  pcGamingWikiUrl: string | null
+  protonDbUrl: string | null
   searchText: string
+}
+
+export interface PricePoint {
+  date: string
+  price: number | null
+  discount: number
+}
+
+interface PriceHistoryPayload {
+  history: Record<string, [string, number | null, number][]>
 }
 
 const text = (value: unknown): string => String(value ?? '')
@@ -81,12 +125,25 @@ const nullableNumber = (value: unknown): number | null => typeof value === 'numb
 const nullableText = (value: unknown): string | null => typeof value === 'string' && value ? value : null
 const list = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : []
 
+function requirementList(value: unknown): Requirement[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const item = entry as Record<string, unknown>
+    return [{
+      os: text(item.os),
+      type: text(item.type),
+      text: text(item.text),
+    }]
+  })
+}
+
 export function decodeProducts(payload: Payload): Product[] {
   const positions = new Map(payload.fields.map((field, index) => [field, index]))
   const at = (row: unknown[], field: string) => row[positions.get(field) ?? -1]
 
   return payload.products.map((row) => {
-    const product: Omit<Product, 'searchText'> = {
+    const product: Omit<Product, 'searchText' | 'pcGamingWikiUrl' | 'protonDbUrl'> = {
       id: numberValue(at(row, 'id')),
       slug: text(at(row, 'slug')),
       title: text(at(row, 'title')),
@@ -110,17 +167,39 @@ export function decodeProducts(payload: Payload): Product[] {
       genres: list(at(row, 'genres')),
       tags: list(at(row, 'tags')),
       languages: list(at(row, 'languages')),
+      releaseStatus: nullableText(at(row, 'releaseStatus')),
+      inDevelopment: at(row, 'inDevelopment') === 1,
+      usesDosbox: at(row, 'usesDosbox') === 1,
+      seriesName: nullableText(at(row, 'seriesName')),
+      supportUrl: nullableText(at(row, 'supportUrl')),
+      forumUrl: nullableText(at(row, 'forumUrl')),
+      ageRatings: list(at(row, 'ageRatings')),
+      features: list(at(row, 'features')),
+      technologies: list(at(row, 'technologies')),
+      requirements: requirementList(at(row, 'requirements')),
+      additionalRequirements: nullableText(at(row, 'additionalRequirements')),
     }
+    const gameLike = product.type === 'game' || product.type === 'pack'
+    const pcGamingWikiUrl = gameLike
+      ? `https://www.pcgamingwiki.com/api/gog.php?page=${product.id}`
+      : null
+    const protonDbUrl = gameLike && product.windows
+      ? `https://www.protondb.com/search?q=${encodeURIComponent(product.title)}`
+      : null
     return {
       ...product,
+      pcGamingWikiUrl,
+      protonDbUrl,
       searchText: [
         product.title,
         product.slug,
         product.type,
+        product.seriesName || '',
         ...product.developers,
         ...product.publishers,
         ...product.genres,
         ...product.tags,
+        ...product.features,
       ].join(' ').toLowerCase(),
     }
   })
@@ -133,6 +212,26 @@ export async function loadProducts(): Promise<{ products: Product[]; stats: Stat
   }
   const payload = await response.json() as Payload
   return { products: decodeProducts(payload), stats: payload.stats, snapshotDate: payload.snapshotDate }
+}
+
+let priceHistoryPromise: Promise<Record<number, PricePoint[]>> | null = null
+
+export function loadPriceHistory(): Promise<Record<number, PricePoint[]>> {
+  if (!priceHistoryPromise) {
+    priceHistoryPromise = fetch(`${import.meta.env.BASE_URL}data/price-history.json`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`price history request failed with status ${response.status}`)
+        return response.json() as Promise<PriceHistoryPayload>
+      })
+      .then((payload) => Object.fromEntries(
+        Object.entries(payload.history || {}).map(([id, rows]) => [
+          Number(id),
+          rows.map(([date, price, discount]) => ({ date, price, discount })),
+        ]),
+      ))
+      .catch(() => ({}))
+  }
+  return priceHistoryPromise
 }
 
 export function money(cents: number | null): string {

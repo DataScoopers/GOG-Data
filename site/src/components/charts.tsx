@@ -1,5 +1,16 @@
-import type { CountEntry, YearEntry } from '../data'
-import { integer } from '../data'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  CartesianGrid,
+  BarChart as RechartsBarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import type { CountEntry, PricePoint, YearEntry } from '../data'
+import { integer, money } from '../data'
 
 export function StatCard({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
@@ -11,75 +22,131 @@ export function StatCard({ label, value, detail }: { label: string; value: strin
   )
 }
 
+function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number | string; name?: string }>; label?: string | number }) {
+  if (!active || !payload?.length) return null
+  const item = payload[0]
+  return (
+    <div className="chart-tooltip">
+      <strong>{label}</strong>
+      <span>{integer(Number(item.value || 0))} products</span>
+    </div>
+  )
+}
+
+function PriceTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number | null }>; label?: string }) {
+  if (!active || !payload?.length) return null
+  return (
+    <div className="chart-tooltip">
+      <strong>{label}</strong>
+      <span>{money(payload[0].value ?? null)}</span>
+    </div>
+  )
+}
+
 export function BarChart({ title, data, accent = 'purple' }: { title: string; data: CountEntry[]; accent?: string }) {
-  const max = Math.max(...data.map((entry) => entry.count), 1)
+  const height = Math.min(Math.max(data.length * 28 + 42, 180), 470)
   return (
     <section className="chart-card">
       <div className="chart-heading">
         <h3>{title}</h3>
       </div>
-      <div className="bar-rows">
-        {data.map((entry) => (
-          <div className="bar-row" key={entry.name}>
-            <span className="bar-label" title={entry.name}>{entry.name}</span>
-            <span className="bar-track">
-              <span
-                className={`bar-fill ${accent}`}
-                style={{ width: `${Math.max((entry.count / max) * 100, 2)}%` }}
-              />
-            </span>
-            <span className="bar-value">{integer(entry.count)}</span>
-          </div>
-        ))}
+      <div className="chart-frame" style={{ height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <RechartsBarChart data={data} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 4 }} barCategoryGap={5}>
+            <CartesianGrid horizontal={false} stroke="var(--chart-grid)" />
+            <XAxis type="number" hide />
+            <YAxis
+              dataKey="name"
+              type="category"
+              width={112}
+              tick={{ fill: 'var(--text-soft)', fontSize: 12 }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--hover-bg)' }} />
+            <Bar dataKey="count" fill={`var(--chart-${accent})`} radius={[0, 5, 5, 0]} maxBarSize={14} isAnimationActive={false} />
+          </RechartsBarChart>
+        </ResponsiveContainer>
       </div>
     </section>
   )
 }
 
 export function ReleaseChart({ data }: { data: YearEntry[] }) {
-  const width = 760
-  const height = 230
-  const pad = 24
   if (!data.length) return null
   const minYear = Math.min(...data.map((entry) => entry.year))
   const maxYear = Math.max(...data.map((entry) => entry.year))
-  const maxCount = Math.max(...data.map((entry) => entry.count), 1)
-  const span = Math.max(maxYear - minYear, 1)
-  const points = data.map((entry) => {
-    const x = pad + ((entry.year - minYear) / span) * (width - pad * 2)
-    const y = height - pad - (entry.count / maxCount) * (height - pad * 2)
-    return { x, y, ...entry }
-  })
-  const line = points.map((point) => `${point.x},${point.y}`).join(' ')
-  const area = `${pad},${height - pad} ${line} ${width - pad},${height - pad}`
-
   return (
     <section className="chart-card chart-wide">
       <div className="chart-heading split">
         <h3>Release years</h3>
         <span>{minYear} to {maxYear}</span>
       </div>
-      <svg className="release-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Products by release year">
-        <defs>
-          <linearGradient id="releaseFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#6d4fc2" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#6d4fc2" stopOpacity="0.03" />
-          </linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75, 1].map((step) => {
-          const y = height - pad - step * (height - pad * 2)
-          return <line key={step} x1={pad} x2={width - pad} y1={y} y2={y} className="grid-line" />
-        })}
-        <polygon points={area} fill="url(#releaseFill)" />
-        <polyline points={line} fill="none" stroke="#6d4fc2" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        {points.map((point) => (
-          <circle key={point.year} cx={point.x} cy={point.y} r="3">
-            <title>{`${point.year}: ${integer(point.count)} products`}</title>
-          </circle>
-        ))}
-        <text x={pad} y={height - 4} className="axis-label">{minYear}</text>
-        <text x={width - pad} y={height - 4} textAnchor="end" className="axis-label">{maxYear}</text>
-      </svg>
+      <div className="chart-frame release-frame">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 8, right: 18, bottom: 0, left: 0 }}>
+            <defs>
+              <linearGradient id="releaseFill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="var(--chart-purple)" stopOpacity={0.32} />
+                <stop offset="100%" stopColor="var(--chart-purple)" stopOpacity={0.03} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis
+              dataKey="year"
+              tick={{ fill: 'var(--text-soft)', fontSize: 12 }}
+              tickLine={false}
+              axisLine={false}
+              minTickGap={28}
+            />
+            <YAxis
+              tick={{ fill: 'var(--text-soft)', fontSize: 12 }}
+              tickLine={false}
+              axisLine={false}
+              width={44}
+            />
+            <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--chart-purple)', strokeWidth: 1 }} />
+            <Area type="monotone" dataKey="count" stroke="var(--chart-purple)" strokeWidth={2.5} fill="url(#releaseFill)" activeDot={{ r: 5 }} isAnimationActive={false} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
     </section>
+  )
+}
+
+export function PriceHistoryChart({ rows }: { rows: PricePoint[] }) {
+  if (!rows.length) {
+    return <p className="muted-text">No collected price history for this product yet.</p>
+  }
+  return (
+    <div className="price-history-chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id="priceFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-mint)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--chart-mint)" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+          <XAxis
+            dataKey="date"
+            tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            minTickGap={32}
+          />
+          <YAxis
+            tickFormatter={(value) => `$${Math.round(Number(value) / 100)}`}
+            tick={{ fill: 'var(--text-soft)', fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            width={38}
+          />
+          <Tooltip content={<PriceTooltip />} cursor={{ stroke: 'var(--chart-mint)', strokeWidth: 1 }} />
+          <Area type="stepAfter" dataKey="price" stroke="var(--chart-mint)" strokeWidth={2.2} fill="url(#priceFill)" connectNulls isAnimationActive={false} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
