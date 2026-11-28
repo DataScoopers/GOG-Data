@@ -1,6 +1,6 @@
 # GOG Data
 
-GOG Data builds dated CSV and Parquet snapshots of GOG store metadata. It also builds a static search and chart site for the latest snapshot.
+GOG Data builds dated CSV and Parquet snapshots of GOG store metadata. It is meant as a data source for launchers, self-hosted services, websites, and research. It also builds a static search and chart site for the latest snapshot.
 
 The crawler uses public JSON endpoints. It does not scrape HTML or use browser automation. The default scope is the US storefront in English with USD prices.
 
@@ -62,7 +62,7 @@ pnpm install
 pnpm dev
 ```
 
-The production site is static. It reads generated JSON from `site/public/data`, so no backend is required.
+The production site is static. It reads generated JSON from `site/public/data`, so no backend is required. It includes grid and table catalog views, interactive charts, price history, dark mode, product details, and links to store, support, forum, PCGamingWiki, and ProtonDB pages when a useful link can be constructed.
 
 ## Automation
 
@@ -74,7 +74,7 @@ The pull request workflow runs Python checks, package build checks, and the fron
 
 This is an independent project. It is not affiliated with, endorsed by, or sponsored by GOG, CD PROJEKT, or any game publisher.
 
-The MIT license covers only the source code in this repository. It does not grant rights to GOG store content, game metadata, images, videos, trademarks, or other third-party material.
+The BSD Zero Clause License covers only the source code in this repository. CC0 1.0 covers only compilation and database rights controlled by the maintainer. Neither document grants rights to GOG store content, game metadata, images, videos, trademarks, or other third-party material.
 
 Read [DISCLAIMER.md](DISCLAIMER.md) and [DATA_NOTICE.md](DATA_NOTICE.md) before using or redistributing generated data.
 
@@ -99,4 +99,4 @@ Tests use local fixtures and do not call GOG.
 
 ## License
 
-MIT for the code. See [LICENSE](LICENSE).
+0BSD for the code. CC0 1.0 for compilation and database rights controlled by the maintainer. See [LICENSE](LICENSE) and [DATA_LICENSE.md](DATA_LICENSE.md).

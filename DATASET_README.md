@@ -12,6 +12,7 @@ Start with these files:
 - `validation.json` for validation results
 - `DATA_DICTIONARY.md` for table and column definitions
 - `DATA_NOTICE.md` for redistribution notes
+- `DATA_LICENSE.md` for dataset compilation rights
 - `DISCLAIMER.md` for the project disclaimer
 - `checksums.sha256` for file checksums
 

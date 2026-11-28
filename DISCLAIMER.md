@@ -4,7 +4,7 @@ GOG Data is an independent project. It is not affiliated with, endorsed by, or s
 
 GOG, GOG GALAXY, game titles, cover artwork, logos, and other trademarks belong to their respective owners.
 
-The MIT license applies only to the source code in this repository. It does not grant rights to GOG services, store content, game metadata, images, videos, trademarks, or other third-party material.
+The BSD Zero Clause License applies only to the source code in this repository. CC0 1.0 applies only to compilation and database rights controlled by the maintainer. Neither document grants rights to GOG services, store content, game metadata, images, videos, trademarks, or other third-party material.
 
 Generated snapshots contain factual metadata, prices, review aggregates, and links. They omit long descriptions, changelogs, review text, and downloaded media. Image and video fields contain remote URLs hosted by GOG or video providers.
 

@@ -81,7 +81,7 @@ def write_checksums(directory: Path) -> None:
 
 def copy_public_docs(project_root: Path, dist_dir: Path) -> list[str]:
     copied = []
-    doc_names = ["DATASET_README.md", "DATA_DICTIONARY.md", "DATA_NOTICE.md", "DISCLAIMER.md", "LICENSE"]
+    doc_names = ["DATASET_README.md", "DATA_DICTIONARY.md", "DATA_NOTICE.md", "DISCLAIMER.md", "DATA_LICENSE.md", "LICENSE"]
     for name in doc_names:
         source = project_root / name
         if source.exists():
