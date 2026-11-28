@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Dices, Download, LayoutGrid, Table2 } from 'lucide-react'
 import type { Product } from '../data'
 import { integer } from '../data'
@@ -152,6 +152,8 @@ export function ResultsList({ products, query, resetFilters, initialVisible }: {
   const { params } = useRoute()
   const view = currentView(params)
   const [visibleCount, setVisibleCount] = useState(initialVisible && initialVisible > PAGE_SIZE ? Math.ceil(initialVisible / PAGE_SIZE) * PAGE_SIZE : PAGE_SIZE)
+  const [columns, setColumns] = useState(1)
+  const gridRef = useRef<HTMLElement | null>(null)
   const paramKey = params.toString()
   const previousKey = useRef(paramKey)
   const firstRender = useRef(true)
@@ -172,6 +174,19 @@ export function ResultsList({ products, query, resetFilters, initialVisible }: {
     window.history.replaceState(state, '')
   }, [visibleCount])
 
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    if (!grid || view !== 'grid') return undefined
+    const measure = () => {
+      const tracks = window.getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean)
+      if (tracks.length) setColumns(tracks.length)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(grid)
+    return () => observer.disconnect()
+  }, [view, products.length === 0])
+
   if (!products.length) {
     return (
       <div className="empty-state">
@@ -181,20 +196,22 @@ export function ResultsList({ products, query, resetFilters, initialVisible }: {
     )
   }
 
-  const visible = products.slice(0, visibleCount)
+  const step = columns * Math.max(1, Math.ceil(PAGE_SIZE / columns))
+  const effective = view === 'grid' ? Math.min(products.length, Math.ceil(visibleCount / columns) * columns) : Math.min(products.length, visibleCount)
+  const visible = products.slice(0, effective)
 
   return (
     <>
       {view === 'grid' ? (
-        <section className="product-grid" aria-label="Products">
+        <section className="product-grid" aria-label="Products" ref={gridRef}>
           {visible.map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}
         </section>
       ) : (
         <ProductTable products={visible} query={query} />
       )}
-      {visibleCount < products.length ? (
+      {effective < products.length ? (
         <div className="load-more-wrap">
-          <button className="button secondary" type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+          <button className="button secondary" type="button" onClick={() => setVisibleCount((count) => count + step)}>
             Show more
           </button>
         </div>
