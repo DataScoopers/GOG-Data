@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, Gamepad2, LifeBuoy, MessageSquare, Wrench, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, LifeBuoy, MessageSquare, Monitor } from 'lucide-react'
+import { SiApple, SiGogdotcom, SiLinux, SiPcgamingwiki, SiProtondb } from '@icons-pack/react-simple-icons'
 import type { PricePoint, Product } from '../data'
 import { dateText, integer, loadPriceHistory, money, sizeText, typeLabel } from '../data'
 import { PriceHistoryChart } from './charts'
@@ -11,6 +12,16 @@ function ListLine({ label, values }: { label: string; values: string[] }) {
       <span>{label}</span>
       <strong>{values.join(', ')}</strong>
     </div>
+  )
+}
+
+function PlatformIcons({ product }: { product: Product }) {
+  return (
+    <span className="platform-icons" aria-label="Supported platforms">
+      {product.windows ? <span title="Windows"><Monitor size={17} /></span> : null}
+      {product.macos ? <span title="macOS"><SiApple size={16} /></span> : null}
+      {product.linux ? <span title="Linux"><SiLinux size={16} /></span> : null}
+    </span>
   )
 }
 
@@ -28,10 +39,10 @@ export function ProductDetail({ product, onClose }: { product: Product; onClose:
   }, [product.id])
 
   return (
-    <div className="detail-backdrop" role="presentation" onClick={onClose}>
-      <aside className="detail-panel" role="dialog" aria-modal="true" aria-label={product.title} onClick={(event) => event.stopPropagation()}>
-        <button className="close-button" type="button" onClick={onClose} aria-label="Close product details">
-          <X size={18} strokeWidth={2.2} />
+    <article className="product-page">
+        <button className="back-button" type="button" onClick={onClose}>
+          <ArrowLeft size={17} strokeWidth={2.2} />
+          Back to catalog
         </button>
         <div className="detail-hero">
           {product.cover ? <img src={product.cover} alt="" referrerPolicy="no-referrer" /> : null}
@@ -65,11 +76,9 @@ export function ProductDetail({ product, onClose }: { product: Product; onClose:
           <div><dt>Series</dt><dd>{product.seriesName || 'None listed'}</dd></div>
           <div><dt>Rating</dt><dd>{product.rating === null ? 'Unrated' : `${product.rating.toFixed(1)} from ${integer(product.reviews)} reviews`}</dd></div>
           <div><dt>Download size</dt><dd>{sizeText(product.sizeMb)}</dd></div>
-          <div><dt>Windows</dt><dd>{product.windows ? 'Yes' : 'No'}</dd></div>
-          <div><dt>macOS</dt><dd>{product.macos ? 'Yes' : 'No'}</dd></div>
-          <div><dt>Linux</dt><dd>{product.linux ? 'Yes' : 'No'}</dd></div>
+          <div><dt>Platforms</dt><dd><PlatformIcons product={product} /></dd></div>
           <div><dt>In development</dt><dd>{product.inDevelopment ? 'Yes' : 'No'}</dd></div>
-          <div><dt>Age ratings</dt><dd>{product.ageRatings.length ? product.ageRatings.join(', ') : 'Unknown'}</dd></div>
+          <div><dt>Age ratings</dt><dd>{product.ageRatings.length ? <span className="rating-badges">{product.ageRatings.map((rating) => <span key={rating}>{rating}</span>)}</span> : 'Unknown'}</dd></div>
           <div><dt>Languages</dt><dd>{product.languages.length ? product.languages.join(', ') : 'Unknown'}</dd></div>
         </dl>
         <ListLine label="Developers" values={product.developers} />
@@ -107,17 +116,18 @@ export function ProductDetail({ product, onClose }: { product: Product; onClose:
 
         <div className="detail-actions">
           <a className="store-link" href={product.url} target="_blank" rel="noreferrer">
+            <SiGogdotcom size={16} />
             GOG store
             <ExternalLink size={15} />
           </a>
           {product.pcGamingWikiUrl ? (
             <a className="icon-button" href={product.pcGamingWikiUrl} target="_blank" rel="noreferrer" title="Open PCGamingWiki match" aria-label="Open PCGamingWiki match">
-              <Wrench size={19} />
+              <SiPcgamingwiki size={18} />
             </a>
           ) : null}
           {product.protonDbUrl ? (
             <a className="icon-button" href={product.protonDbUrl} target="_blank" rel="noreferrer" title="Search ProtonDB" aria-label="Search ProtonDB">
-              <Gamepad2 size={19} />
+              <SiProtondb size={18} />
             </a>
           ) : null}
           {product.supportUrl ? (
@@ -131,7 +141,6 @@ export function ProductDetail({ product, onClose }: { product: Product; onClose:
             </a>
           ) : null}
         </div>
-      </aside>
-    </div>
+    </article>
   )
 }

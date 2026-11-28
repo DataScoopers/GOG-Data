@@ -3,6 +3,12 @@ import {
   AreaChart,
   Bar,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  Scatter,
+  ScatterChart,
+  ZAxis,
   BarChart as RechartsBarChart,
   ResponsiveContainer,
   Tooltip,
@@ -148,5 +154,44 @@ export function PriceHistoryChart({ rows }: { rows: PricePoint[] }) {
         </AreaChart>
       </ResponsiveContainer>
     </div>
+  )
+}
+
+export function PlatformDonut({ data }: { data: CountEntry[] }) {
+  const colors = ['var(--chart-blue)', 'var(--chart-purple)', 'var(--chart-mint)']
+  return (
+    <section className="chart-card">
+      <div className="chart-heading"><h3>Platform support share</h3></div>
+      <div className="chart-frame" style={{ height: 230 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Tooltip content={<ChartTooltip />} />
+            <Pie data={data} dataKey="count" nameKey="name" innerRadius={58} outerRadius={86} paddingAngle={3} isAnimationActive={false}>
+              {data.map((entry, index) => <Cell key={entry.name} fill={colors[index % colors.length]} />)}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
+  )
+}
+
+export function PriceRatingScatter({ data }: { data: Array<{ price: number; rating: number; reviews: number; title: string }> }) {
+  return (
+    <section className="chart-card chart-wide">
+      <div className="chart-heading split"><h3>Price and rating</h3><span>Rated paid products, sampled</span></div>
+      <div className="chart-frame release-frame">
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 8, right: 18, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="price" type="number" tickFormatter={(v) => `$${Math.round(Number(v) / 100)}`} tick={{ fill: 'var(--text-soft)', fontSize: 12 }} tickLine={false} axisLine={false} />
+            <YAxis dataKey="rating" type="number" domain={[1, 5]} tick={{ fill: 'var(--text-soft)', fontSize: 12 }} tickLine={false} axisLine={false} width={34} />
+            <ZAxis dataKey="reviews" range={[18, 180]} />
+            <Tooltip cursor={{ stroke: 'var(--chart-orange)' }} content={({ active, payload }) => active && payload?.length ? <div className="chart-tooltip"><strong>{payload[0].payload.title}</strong><span>{money(payload[0].payload.price)} · {payload[0].payload.rating.toFixed(1)}</span></div> : null} />
+            <Scatter data={data} fill="var(--chart-orange)" fillOpacity={0.62} isAnimationActive={false} />
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
   )
 }

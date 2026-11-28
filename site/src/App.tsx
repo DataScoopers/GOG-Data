@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChartColumn, Download, LayoutGrid, Monitor, Moon, Search, Sun, Table2 } from 'lucide-react'
-import { SiGithub } from '@icons-pack/react-simple-icons'
+import { ChartColumn, Download, LayoutGrid, Monitor, Moon, Search, SlidersHorizontal, Sun, Table2 } from 'lucide-react'
+import { SiGithub, SiGogdotcom } from '@icons-pack/react-simple-icons'
 import { loadProducts, compact, integer, money, type Product, type Stats, type CountEntry } from './data'
-import { BarChart, ReleaseChart, StatCard } from './components/charts'
+import { BarChart, PlatformDonut, PriceRatingScatter, ReleaseChart, StatCard } from './components/charts'
 import { ProductCard } from './components/ProductCard'
 import { ProductDetail } from './components/ProductDetail'
 import { ProductTable } from './components/ProductTable'
+import { AdvancedSearch } from './components/AdvancedSearch'
 
 type Availability = 'all' | 'deals' | 'free' | 'paid' | 'coming'
 type SortMode = 'relevance' | 'popular' | 'newest' | 'price-low' | 'price-high' | 'rating' | 'discount' | 'title'
@@ -49,6 +50,14 @@ function countGenres(products: Product[]): CountEntry[] {
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, 80)
+}
+
+function currentPath(): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  const path = window.location.pathname.startsWith(base)
+    ? window.location.pathname.slice(base.length)
+    : window.location.pathname
+  return path || '/'
 }
 
 function storedTheme(): ThemePreference {
@@ -97,8 +106,15 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>(() => paramValue('view', 'grid') as ViewMode)
   const [themePreference, setThemePreference] = useState<ThemePreference>(storedTheme)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [selected, setSelected] = useState<Product | null>(null)
+  const [path, setPath] = useState(currentPath)
   const inputRef = useRef<HTMLInputElement | null>(null)
+
+
+  const navigate = (next: string) => {
+    window.history.pushState(null, '', `${import.meta.env.BASE_URL.replace(/\/$/, '')}${next}`)
+    setPath(next)
+    window.scrollTo({ top: 0 })
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -154,10 +170,16 @@ export default function App() {
         event.preventDefault()
         inputRef.current?.focus()
       }
-      if (event.key === 'Escape') setSelected(null)
+      if (event.key === 'Escape' && path.startsWith('/product/')) navigate('/')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [path])
+
+  useEffect(() => {
+    const onPop = () => setPath(currentPath())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
   }, [])
 
   useEffect(() => {
@@ -196,6 +218,14 @@ export default function App() {
     return scored.map((entry) => entry.product)
   }, [products, query, typeFilter, genreFilter, osFilter, availability, sortMode])
 
+  const scatterData = useMemo(() => products
+    .filter((product) => product.price !== null && product.price > 0 && product.rating !== null)
+    .filter((_, index) => index % 8 === 0)
+    .map((product) => ({ price: product.price || 0, rating: product.rating || 0, reviews: product.reviews, title: product.title })), [products])
+
+  const productMatch = path.match(/^\/product\/(\d+)/)
+  const routeProduct = productMatch ? products.find((product) => product.id === Number(productMatch[1])) || null : null
+
   if (loading) return <LoadingState />
   if (error || !stats) return <ErrorState message={error || 'The data file could not be read.'} />
 
@@ -214,7 +244,7 @@ export default function App() {
     <main className="page-shell">
       <header className="hero">
         <nav className="top-nav" aria-label="Project links">
-          <span className="brand-mark">GOG Data</span>
+          <span className="brand-mark"><SiGogdotcom size={18} /> GOG Data</span>
           <div className="nav-actions">
             <a className="icon-button" href="https://github.com/Sudo-Ivan/GOG-Data" target="_blank" rel="noreferrer" title="GitHub repository" aria-label="GitHub repository">
               <SiGithub size={19} />
@@ -222,8 +252,11 @@ export default function App() {
             <a className="icon-button" href="https://github.com/Sudo-Ivan/GOG-Data/releases/latest" target="_blank" rel="noreferrer" title="Download dataset" aria-label="Download dataset">
               <Download size={19} />
             </a>
-            <button className={`icon-button ${viewMode === 'insights' ? 'active' : ''}`} type="button" onClick={() => setViewMode('insights')} title="Open charts" aria-label="Open charts">
+            <button className={`icon-button ${viewMode === 'insights' ? 'active' : ''}`} type="button" onClick={() => { setViewMode('insights'); navigate('/') }} title="Open charts" aria-label="Open charts">
               <ChartColumn size={19} />
+            </button>
+            <button className="icon-button" type="button" onClick={() => navigate('/advanced')} title="Advanced search" aria-label="Advanced search">
+              <SlidersHorizontal size={19} />
             </button>
             <button className="icon-button" type="button" onClick={changeTheme} title={`Theme: ${themePreference}. Switch to ${nextTheme}.`} aria-label={`Theme: ${themePreference}. Switch to ${nextTheme}.`}>
               {themeIcon(themePreference)}
@@ -245,6 +278,12 @@ export default function App() {
         </div>
       </header>
 
+      {routeProduct ? (
+        <ProductDetail product={routeProduct} onClose={() => navigate('/')} />
+      ) : path === '/advanced' ? (
+        <AdvancedSearch products={products} onSelect={(product) => navigate(`/product/${product.id}`)} />
+      ) : (
+        <>
       <div className="view-switch" aria-label="Views">
         <button className={viewMode === 'grid' ? 'active' : ''} type="button" onClick={() => setViewMode('grid')} title="Grid view" aria-label="Grid view">
           <LayoutGrid size={18} />
@@ -338,11 +377,11 @@ export default function App() {
           {viewMode === 'grid' ? (
             <section className="product-grid" aria-label="Products">
               {visible.map((product) => (
-                <ProductCard key={product.id} product={product} onSelect={setSelected} />
+                <ProductCard key={product.id} product={product} onSelect={(product) => navigate(`/product/${product.id}`)} />
               ))}
             </section>
           ) : (
-            <ProductTable products={visible} onSelect={setSelected} />
+            <ProductTable products={visible} onSelect={(product) => navigate(`/product/${product.id}`)} sortMode={sortMode} onSort={(mode) => setSortMode(mode as SortMode)} />
           )}
 
           {hasMore ? (
@@ -372,10 +411,12 @@ export default function App() {
             <ReleaseChart data={stats.releaseYears} />
             <BarChart title="Product types" data={stats.typeCounts} accent="mint" />
             <BarChart title="Operating systems" data={stats.osCounts} accent="blue" />
+            <PlatformDonut data={stats.osCounts} />
             <BarChart title="Price distribution" data={stats.priceBuckets} />
           </section>
 
           <section className="charts-grid">
+            <PriceRatingScatter data={scatterData} />
             <BarChart title="Discount depth" data={stats.discountBuckets} accent="orange" />
             <BarChart title="Rating distribution" data={stats.ratingBuckets} accent="mint" />
             <BarChart title="Top genres" data={stats.topGenres} accent="blue" />
@@ -391,6 +432,9 @@ export default function App() {
         </>
       )}
 
+        </>
+      )}
+
       <footer className="footer">
         <p>
           Independent dataset project. Not affiliated with or endorsed by GOG, CD PROJEKT,
@@ -398,8 +442,6 @@ export default function App() {
         </p>
         <p>Long descriptions, review text, changelogs, and downloaded media are not redistributed.</p>
       </footer>
-
-      {selected ? <ProductDetail product={selected} onClose={() => setSelected(null)} /> : null}
     </main>
   )
 }

@@ -1,3 +1,4 @@
+import { ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { Product } from '../data'
 import { integer, money, typeLabel } from '../data'
 
@@ -9,17 +10,27 @@ function platformText(product: Product): string {
   return names.join(', ') || 'Unknown'
 }
 
-export function ProductTable({ products, onSelect }: { products: Product[]; onSelect: (product: Product) => void }) {
+function SortButton({ label, mode, sortMode, onSort }: { label: string; mode: string; sortMode: string; onSort: (mode: string) => void }) {
+  const active = sortMode === mode
+  return (
+    <button className={`sort-button ${active ? 'active' : ''}`} type="button" onClick={() => onSort(mode)}>
+      {label}
+      {active ? <ArrowUp size={12} /> : <ArrowUpDown size={12} />}
+    </button>
+  )
+}
+
+export function ProductTable({ products, onSelect, sortMode, onSort }: { products: Product[]; onSelect: (product: Product) => void; sortMode: string; onSort: (mode: string) => void }) {
   return (
     <div className="table-wrap">
       <table className="product-table">
         <thead>
           <tr>
-            <th>Title</th>
-            <th>Type</th>
-            <th>Price</th>
-            <th>Rating</th>
-            <th>Release</th>
+            <th><SortButton label="Title" mode="title" sortMode={sortMode} onSort={onSort} /></th>
+            <th><SortButton label="Type" mode="relevance" sortMode={sortMode} onSort={onSort} /></th>
+            <th><SortButton label="Price" mode="price-low" sortMode={sortMode} onSort={onSort} /></th>
+            <th><SortButton label="Rating" mode="rating" sortMode={sortMode} onSort={onSort} /></th>
+            <th><SortButton label="Release" mode="newest" sortMode={sortMode} onSort={onSort} /></th>
             <th>Platforms</th>
             <th>Developer</th>
           </tr>
