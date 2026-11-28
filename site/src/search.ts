@@ -19,6 +19,7 @@ export interface Filters {
   tag: string
   series: string
   feature: string
+  tech: string
   age: string
   sort: string
   dir: string
@@ -27,7 +28,7 @@ export interface Filters {
 export const EMPTY_FILTERS: Filters = {
   q: '', type: '', genre: '', os: [], price: '', from: '', to: '',
   minPrice: '', maxPrice: '', minRating: '', minReviews: '', minDiscount: '',
-  lang: '', dev: '', pub: '', tag: '', series: '', feature: '', age: '',
+  lang: '', dev: '', pub: '', tag: '', series: '', feature: '', tech: '', age: '',
   sort: '', dir: '',
 }
 
@@ -85,6 +86,7 @@ export function filtersFromParams(params: URLSearchParams): Filters {
     tag: params.get('tag') || '',
     series: params.get('series') || '',
     feature: params.get('feature') || '',
+    tech: params.get('tech') || '',
     age: params.get('age') || '',
     sort: params.get('sort') || '',
     dir: params.get('dir') || '',
@@ -108,6 +110,48 @@ export function queryScore(product: Product, tokens: string[]): number {
 
 const lower = (value: string) => value.toLowerCase()
 
+export interface KnownValues {
+  genre: Set<string>
+  tag: Set<string>
+  feature: Set<string>
+  tech: Set<string>
+  dev: Set<string>
+  pub: Set<string>
+  series: Set<string>
+  lang: Set<string>
+  age: Set<string>
+}
+
+const knownCache = new WeakMap<Product[], KnownValues>()
+
+export function knownValues(products: Product[]): KnownValues {
+  const cached = knownCache.get(products)
+  if (cached) return cached
+  const build: KnownValues = {
+    genre: new Set(), tag: new Set(), feature: new Set(), tech: new Set(),
+    dev: new Set(), pub: new Set(), series: new Set(), lang: new Set(), age: new Set(),
+  }
+  for (const product of products) {
+    for (const v of product.genres) build.genre.add(lower(v))
+    for (const v of product.tags) build.tag.add(lower(v))
+    for (const v of product.features) build.feature.add(lower(v))
+    for (const v of product.technologies) build.tech.add(lower(v))
+    for (const v of product.developers) build.dev.add(lower(v))
+    for (const v of product.publishers) build.pub.add(lower(v))
+    if (product.seriesName) build.series.add(lower(product.seriesName))
+    for (const v of product.languages) build.lang.add(lower(v))
+    for (const v of product.ageRatings) build.age.add(lower(v))
+  }
+  knownCache.set(products, build)
+  return build
+}
+
+function matchField(known: Set<string>, values: string[], query: string): boolean {
+  if (!query) return true
+  if (known.has(query)) return values.some((entry) => lower(entry) === query)
+  return values.some((entry) => lower(entry).includes(query))
+}
+
 export function filterProducts(products: Product[], filters: Filters): Product[] {
   const tokens = lower(filters.q).split(/\s+/).filter(Boolean)
   const minPriceCents = filters.minPrice !== '' && !Number.isNaN(Number(filters.minPrice)) ? Math.round(Number(filters.minPrice) * 100) : null
@@ -116,17 +160,19 @@ export function filterProducts(products: Product[], filters: Filters): Product[]
   const minReviews = filters.minReviews ? Number(filters.minReviews) : null
   const minDiscount = filters.minDiscount ? Number(filters.minDiscount) : null
   const hasDateBound = Boolean(filters.from || filters.to)
+  const known = knownValues(products)
   const lang = lower(filters.lang)
   const dev = lower(filters.dev)
   const pub = lower(filters.pub)
   const tag = lower(filters.tag)
   const series = lower(filters.series)
   const feature = lower(filters.feature)
+  const tech = lower(filters.tech)
   const age = lower(filters.age)
 
   return products.filter((product) => {
     if (filters.type && product.type !== filters.type) return false
-    if (filters.genre && !product.genres.includes(filters.genre)) return false
+    if (filters.genre && !matchField(known.genre, product.genres, lower(filters.genre))) return false
     for (const os of filters.os) {
       if (os === 'windows' && !product.windows) return false
       if (os === 'macos' && !product.macos) return false
@@ -147,13 +193,16 @@ export function filterProducts(products: Product[], filters: Filters): Product[]
     if (minRating !== null && (product.rating === null || product.rating < minRating)) return false
     if (minReviews !== null && product.reviews < minReviews) return false
     if (minDiscount !== null && (product.discount === null || product.discount < minDiscount)) return false
-    if (lang && !product.languages.some((entry) => lower(entry) === lang)) return false
-    if (dev && !product.developers.some((entry) => lower(entry).includes(dev))) return false
-    if (pub && !product.publishers.some((entry) => lower(entry).includes(pub))) return false
-    if (tag && !product.tags.some((entry) => lower(entry).includes(tag))) return false
-    if (series && !lower(product.seriesName || '').includes(series)) return false
-    if (feature && !product.features.some((entry) => lower(entry).includes(feature))) return false
-    if (age && !product.ageRatings.some((entry) => lower(entry).includes(age))) return false
+    if (lang && !matchField(known.lang, product.languages, lang)) return false
+    if (dev && !matchField(known.dev, product.developers, dev)) return false
+    if (pub && !matchField(known.pub, product.publishers, pub)) return false
+    if (tag && !matchField(known.tag, product.tags, tag)) return false
+    if (series) {
+      if (known.series.has(series) ? lower(product.seriesName || '') !== series : !lower(product.seriesName || '').includes(series)) return false
+    }
+    if (feature && !matchField(known.feature, product.features, feature)) return false
+    if (tech && !matchField(known.tech, product.technologies, tech)) return false
+    if (age && !matchField(known.age, product.ageRatings, age)) return false
     if (tokens.length && !tokens.every((token) => product.searchText.includes(token))) return false
     return true
   })

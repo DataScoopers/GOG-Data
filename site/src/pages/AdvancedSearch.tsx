@@ -7,6 +7,8 @@ import { useRoute } from '../router'
 import { filtersFromParams } from '../search'
 import { languageName } from '../lang'
 import { ResultsList, ResultsToolbar, useFiltered } from '../components/Results'
+import { FilterChips } from '../components/FilterChips'
+import { Select } from '../components/Select'
 import { RESET_KEYS } from './Catalog'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -108,13 +110,13 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
         <Section title="Quality">
           <label className="field">
             <span>Minimum rating</span>
-            <select value={rawFilters.minRating} onChange={(e) => set('minRating', e.target.value)}>
+            <Select value={rawFilters.minRating} onChange={(e) => set('minRating', e.target.value)}>
               <option value="">Any rating</option>
               <option value="3">3.0</option>
               <option value="3.5">3.5</option>
               <option value="4">4.0</option>
               <option value="4.5">4.5</option>
-            </select>
+            </Select>
           </label>
           <label className="field">
             <span>Minimum reviews</span>
@@ -122,13 +124,13 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
           </label>
           <label className="field">
             <span>Minimum discount</span>
-            <select value={rawFilters.minDiscount} onChange={(e) => set('minDiscount', e.target.value)}>
+            <Select value={rawFilters.minDiscount} onChange={(e) => set('minDiscount', e.target.value)}>
               <option value="">Any discount</option>
               <option value="10">10%</option>
               <option value="25">25%</option>
               <option value="50">50%</option>
               <option value="75">75%</option>
-            </select>
+            </Select>
           </label>
         </Section>
 
@@ -150,33 +152,33 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
         <Section title="Type">
           <label className="field">
             <span>Type</span>
-            <select value={rawFilters.type} onChange={(e) => set('type', e.target.value)}>
+            <Select value={rawFilters.type} onChange={(e) => set('type', e.target.value)}>
               <option value="">All types</option>
               <option value="game">Games</option>
               <option value="pack">Packs</option>
               <option value="dlc">DLC</option>
               <option value="extras">Extras</option>
-            </select>
+            </Select>
           </label>
         </Section>
 
         <Section title="Genre">
           <label className="field">
             <span>Genre</span>
-            <select value={rawFilters.genre} onChange={(e) => set('genre', e.target.value)}>
+            <Select value={rawFilters.genre} onChange={(e) => set('genre', e.target.value)}>
               <option value="">All genres</option>
               {genreOptions.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
-            </select>
+            </Select>
           </label>
         </Section>
 
         <Section title="Language">
           <label className="field">
             <span>Language</span>
-            <select value={rawFilters.lang} onChange={(e) => set('lang', e.target.value)}>
+            <Select value={rawFilters.lang} onChange={(e) => set('lang', e.target.value)}>
               <option value="">Any language</option>
               {languageOptions.map((code) => <option key={code} value={code}>{languageName(code)}</option>)}
-            </select>
+            </Select>
           </label>
         </Section>
 
@@ -199,10 +201,14 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
           </label>
           <label className="field">
             <span>Feature</span>
-            <select value={rawFilters.feature} onChange={(e) => set('feature', e.target.value)}>
+            <Select value={rawFilters.feature} onChange={(e) => set('feature', e.target.value)}>
               <option value="">Any feature</option>
               {stats.topFeatures.map((entry) => <option key={entry.name} value={entry.name}>{entry.name}</option>)}
-            </select>
+            </Select>
+          </label>
+          <label className="field">
+            <span>Technology</span>
+            <input type="text" value={rawFilters.tech} onChange={(e) => set('tech', e.target.value)} placeholder="DOSBox" />
           </label>
           <label className="field">
             <span>Age rating</span>
@@ -216,7 +222,8 @@ export function AdvancedSearch({ products, stats }: { products: Product[]; stats
           <h1>Advanced search</h1>
           <p className="muted-line">{integer(filtered.length)} of {integer(products.length)} products match</p>
         </div>
-        <ResultsToolbar count={filtered.length} query={rawFilters.q} />
+        <FilterChips filters={rawFilters} />
+        <ResultsToolbar count={filtered.length} query={rawFilters.q} rows={filtered} />
         <ResultsList products={filtered} query={rawFilters.q} resetFilters={reset} />
       </div>
     </div>

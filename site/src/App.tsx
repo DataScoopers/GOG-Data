@@ -40,7 +40,7 @@ function Routes({ products, stats, snapshotDate }: { products: Product[]; stats:
 
   if (path === '/insights') {
     return (
-      <Suspense fallback={<div className="container narrow-state"><div className="loader" aria-hidden="true" /></div>}>
+      <Suspense fallback={<div className="container route-loading"><div className="loader" aria-hidden="true" /></div>}>
         <Insights products={products} stats={stats} />
       </Suspense>
     )

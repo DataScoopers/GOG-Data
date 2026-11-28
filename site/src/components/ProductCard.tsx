@@ -1,14 +1,34 @@
+import { memo } from 'react'
 import { Star } from 'lucide-react'
 import type { Product } from '../data'
 import { integer, money, typeLabel } from '../data'
 import { Link } from '../router'
 
-export function ProductCard({ product }: { product: Product }) {
+export function CoverImage({ product, width, height, className, eager }: { product: Product; width: number; height: number; className?: string; eager?: boolean }) {
+  if (!product.cover) {
+    return <span className="cover-fallback" aria-hidden="true">{product.title.slice(0, 1)}</span>
+  }
+  return (
+    <img
+      src={product.cover}
+      alt=""
+      loading={eager ? undefined : 'lazy'}
+      decoding="async"
+      fetchPriority={eager ? 'high' : undefined}
+      referrerPolicy="no-referrer"
+      width={width}
+      height={height}
+      className={className}
+    />
+  )
+}
+
+export const ProductCard = memo(function ProductCard({ product, index }: { product: Product; index?: number }) {
   return (
     <Link className="product-card" to={`/product/${product.id}`}>
       <span className="cover-wrap">
         {product.cover ? (
-          <img src={product.cover} alt="" loading="lazy" referrerPolicy="no-referrer" width={168} height={224} />
+          <CoverImage product={product} width={168} height={224} eager={index !== undefined && index < 6} />
         ) : (
           <span className="cover-fallback" aria-hidden="true">{product.title.slice(0, 1)}</span>
         )}
@@ -32,4 +52,4 @@ export function ProductCard({ product }: { product: Product }) {
       </span>
     </Link>
   )
-}
+})

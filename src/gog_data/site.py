@@ -40,8 +40,6 @@ PRODUCT_FIELDS = [
     "ageRatings",
     "features",
     "technologies",
-    "requirements",
-    "additionalRequirements",
 ]
 
 
@@ -226,7 +224,6 @@ def compact_product(
     age_ratings: dict[int, list[str]],
     features: dict[int, list[str]],
     technologies: dict[int, list[str]],
-    requirements: dict[int, list[dict[str, str]]],
 ) -> list[Any]:
     product_id = row["product_id"]
     rating = float(row["reviews_rating"]) if row["reviews_rating"] is not None else None
@@ -263,8 +260,6 @@ def compact_product(
         age_ratings.get(product_id, []),
         features.get(product_id, []),
         technologies.get(product_id, []),
-        requirements.get(product_id, []),
-        row["additional_requirements"],
     ]
 
 
@@ -348,7 +343,6 @@ def build_site_data(data_dir: Path, dist_dir: Path, snapshot_date: str) -> dict[
             age_ratings,
             features,
             technologies,
-            requirements,
         )
         for row in products
     ]
@@ -360,6 +354,18 @@ def build_site_data(data_dir: Path, dist_dir: Path, snapshot_date: str) -> dict[
     sizes = [row["size_mb"] for row in products if row["size_mb"] is not None]
     history_payload = build_price_history(data_dir)
     snapshot_year = date.fromisoformat(snapshot_date).year
+
+    details: dict[str, dict[str, Any]] = {}
+    for row in products:
+        product_id = row["product_id"]
+        entry: dict[str, Any] = {}
+        product_requirements = requirements.get(product_id, [])
+        if product_requirements:
+            entry["requirements"] = product_requirements
+        if row["additional_requirements"]:
+            entry["additionalRequirements"] = row["additional_requirements"]
+        if entry:
+            details[str(product_id)] = entry
 
     stats = {
         "productCount": len(products),
@@ -420,6 +426,7 @@ def build_site_data(data_dir: Path, dist_dir: Path, snapshot_date: str) -> dict[
         "products": compact,
         "stats": stats,
         "priceHistory": history_payload,
+        "details": details,
     }
 
 
@@ -437,6 +444,7 @@ def export_site_data(data_dir: Path, snapshot_date: str, site_dir: Path) -> dict
         raise FileNotFoundError(f"snapshot not found: {dist_dir}")
     payload = build_site_data(data_dir, dist_dir, snapshot_date)
     history_payload = payload.pop("priceHistory")
+    details_payload = payload.pop("details")
     payload["snapshotDate"] = snapshot_date
     output_dir = site_dir / "public" / "data"
     manifest = {
@@ -447,6 +455,7 @@ def export_site_data(data_dir: Path, snapshot_date: str, site_dir: Path) -> dict
     write_json(output_dir / "products.json", payload)
     write_json(output_dir / "stats.json", payload["stats"])
     write_json(output_dir / "price-history.json", history_payload)
+    write_json(output_dir / "details.json", {"details": details_payload})
     write_json(output_dir / "manifest.json", manifest)
     return {
         "output_dir": str(output_dir),
@@ -454,4 +463,5 @@ def export_site_data(data_dir: Path, snapshot_date: str, site_dir: Path) -> dict
         "products_bytes": (output_dir / "products.json").stat().st_size,
         "stats_bytes": (output_dir / "stats.json").stat().st_size,
         "price_history_bytes": (output_dir / "price-history.json").stat().st_size,
+        "details_bytes": (output_dir / "details.json").stat().st_size,
     }

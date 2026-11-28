@@ -102,11 +102,10 @@ export interface Product {
   ageRatings: string[]
   features: string[]
   technologies: string[]
-  requirements: Requirement[]
-  additionalRequirements: string | null
   pcGamingWikiUrl: string | null
   protonDbUrl: string | null
   searchText: string
+  rawTitle: string
 }
 
 export interface PricePoint {
@@ -119,34 +118,26 @@ interface PriceHistoryPayload {
   history: Record<string, [string, number | null, number][]>
 }
 
+export function clean(value: string): string {
+  return value.replace(/\s[\u2014\u2013]\s/g, ' - ').replace(/[\u2014\u2013]/g, '-')
+}
+
 const text = (value: unknown): string => String(value ?? '')
 const numberValue = (value: unknown): number => typeof value === 'number' ? value : 0
 const nullableNumber = (value: unknown): number | null => typeof value === 'number' ? value : null
 const nullableText = (value: unknown): string | null => typeof value === 'string' && value ? value : null
 const list = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : []
 
-function requirementList(value: unknown): Requirement[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return []
-    const item = entry as Record<string, unknown>
-    return [{
-      os: text(item.os),
-      type: text(item.type),
-      text: text(item.text),
-    }]
-  })
-}
-
 export function decodeProducts(payload: Payload): Product[] {
   const positions = new Map(payload.fields.map((field, index) => [field, index]))
   const at = (row: unknown[], field: string) => row[positions.get(field) ?? -1]
 
   return payload.products.map((row) => {
-    const product: Omit<Product, 'searchText' | 'pcGamingWikiUrl' | 'protonDbUrl'> = {
+    const rawTitle = text(at(row, 'title')).toLowerCase()
+    const product: Omit<Product, 'searchText' | 'pcGamingWikiUrl' | 'protonDbUrl' | 'rawTitle'> & { rawTitle?: string } = {
       id: numberValue(at(row, 'id')),
       slug: text(at(row, 'slug')),
-      title: text(at(row, 'title')),
+      title: clean(text(at(row, 'title'))),
       type: text(at(row, 'type')),
       state: text(at(row, 'state')),
       releaseDate: nullableText(at(row, 'releaseDate')),
@@ -162,22 +153,20 @@ export function decodeProducts(payload: Payload): Product[] {
       sizeMb: nullableNumber(at(row, 'sizeMb')),
       url: text(at(row, 'url')),
       cover: nullableText(at(row, 'cover')),
-      developers: list(at(row, 'developers')),
-      publishers: list(at(row, 'publishers')),
+      developers: list(at(row, 'developers')).map(clean),
+      publishers: list(at(row, 'publishers')).map(clean),
       genres: list(at(row, 'genres')),
       tags: list(at(row, 'tags')),
       languages: list(at(row, 'languages')),
       releaseStatus: nullableText(at(row, 'releaseStatus')),
       inDevelopment: at(row, 'inDevelopment') === 1,
       usesDosbox: at(row, 'usesDosbox') === 1,
-      seriesName: nullableText(at(row, 'seriesName')),
+      seriesName: nullableText(at(row, 'seriesName')) ? clean(nullableText(at(row, 'seriesName')) as string) : null,
       supportUrl: nullableText(at(row, 'supportUrl')),
       forumUrl: nullableText(at(row, 'forumUrl')),
       ageRatings: list(at(row, 'ageRatings')),
       features: list(at(row, 'features')),
       technologies: list(at(row, 'technologies')),
-      requirements: requirementList(at(row, 'requirements')),
-      additionalRequirements: nullableText(at(row, 'additionalRequirements')),
     }
     const gameLike = product.type === 'game' || product.type === 'pack'
     const pcGamingWikiUrl = gameLike
@@ -190,6 +179,7 @@ export function decodeProducts(payload: Payload): Product[] {
       ...product,
       pcGamingWikiUrl,
       protonDbUrl,
+      rawTitle,
       searchText: [
         product.title,
         product.slug,
@@ -200,6 +190,7 @@ export function decodeProducts(payload: Payload): Product[] {
         ...product.genres,
         ...product.tags,
         ...product.features,
+        rawTitle,
       ].join(' ').toLowerCase(),
     }
   })
@@ -232,6 +223,34 @@ export function loadPriceHistory(): Promise<Record<number, PricePoint[]>> {
       .catch(() => ({}))
   }
   return priceHistoryPromise
+}
+
+export interface ProductDetails {
+  requirements: Requirement[]
+  additionalRequirements: string | null
+}
+
+let detailsPromise: Promise<Record<number, ProductDetails>> | null = null
+
+export function loadDetails(): Promise<Record<number, ProductDetails>> {
+  if (!detailsPromise) {
+    detailsPromise = fetch(`${import.meta.env.BASE_URL}data/details.json`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`details request failed with status ${response.status}`)
+        return response.json() as Promise<{ details: Record<string, { requirements?: Requirement[]; additionalRequirements?: string }> }>
+      })
+      .then((payload) => Object.fromEntries(
+        Object.entries(payload.details || {}).map(([id, entry]) => [
+          Number(id),
+          {
+            requirements: Array.isArray(entry.requirements) ? entry.requirements : [],
+            additionalRequirements: entry.additionalRequirements || null,
+          },
+        ]),
+      ))
+      .catch(() => ({}))
+  }
+  return detailsPromise
 }
 
 export function money(cents: number | null): string {

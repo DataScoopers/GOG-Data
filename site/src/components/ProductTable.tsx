@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { Product } from '../data'
 import { integer, money, typeLabel } from '../data'
 import { Link, useRoute } from '../router'
+import { CoverImage } from './ProductCard'
 import type { SortKey } from '../search'
 import { resolveSort, sortDef } from '../search'
 import { PlatformIcons } from './PlatformIcons'
@@ -74,7 +75,7 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
               <td>
                 <div className="table-title">
                   {product.cover ? (
-                    <img src={product.cover} alt="" loading="lazy" referrerPolicy="no-referrer" width={30} height={40} />
+                    <CoverImage product={product} width={30} height={40} />
                   ) : (
                     <span className="table-cover-fallback" aria-hidden="true">{product.title.slice(0, 1)}</span>
                   )}
@@ -84,7 +85,7 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
                   </div>
                 </div>
               </td>
-              <td>{typeLabel(product.type)}</td>
+              <td><Link className="cell-link" to={`/?type=${product.type}`}>{typeLabel(product.type)}</Link></td>
               <td className="num">
                 <strong className="table-price">{money(product.price)}</strong>
                 {product.discount ? <span className="discount-badge inline">-{product.discount}%</span> : null}
@@ -94,7 +95,9 @@ export function ProductTable({ products, query }: { products: Product[]; query: 
               <td className="num">{product.reviews ? integer(product.reviews) : '-'}</td>
               <td className="num">{product.releaseDate || 'Unknown'}</td>
               <td><PlatformIcons product={product} /></td>
-              <td>{product.developers.slice(0, 2).join(', ') || 'Unknown'}</td>
+              <td>{product.developers.length ? product.developers.slice(0, 2).map((dev, index) => (
+                <span key={dev}>{index > 0 ? ', ' : ''}<Link className="cell-link" to={`/advanced?dev=${encodeURIComponent(dev)}`}>{dev}</Link></span>
+              )) : 'Unknown'}</td>
             </tr>
           ))}
         </tbody>

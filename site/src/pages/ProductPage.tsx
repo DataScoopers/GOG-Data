@@ -1,12 +1,14 @@
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { ExternalLink, LifeBuoy, MessageSquare } from 'lucide-react'
-import { SiGogdotcom, SiPcgamingwiki, SiProtondb } from '@icons-pack/react-simple-icons'
-import type { PricePoint, Product, Stats } from '../data'
-import { integer, loadPriceHistory, money, sizeText, typeLabel } from '../data'
-import { Link, useRoute } from '../router'
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Copy, ExternalLink, LifeBuoy, MessageSquare, Monitor } from 'lucide-react'
+import { SiApple, SiGogdotcom, SiLinux, SiPcgamingwiki, SiProtondb } from '@icons-pack/react-simple-icons'
+import type { PricePoint, Product, ProductDetails, Stats } from '../data'
+import { integer, loadDetails, loadPriceHistory, money, sizeText, typeLabel } from '../data'
+import { Link, navigate, useRoute } from '../router'
 import { AgeBadge } from '../components/AgeBadge'
-import { PlatformIcons } from '../components/PlatformIcons'
 import { languageName } from '../lang'
+import { CardScroller } from '../components/CardScroller'
+import { ProductCard, CoverImage } from '../components/ProductCard'
+import { similarGames } from '../similar'
 
 const PriceHistoryChart = lazy(() => import('../components/PriceHistoryChart'))
 
@@ -33,6 +35,7 @@ function PriceHistory({ product, stats }: { product: Product; stats: Stats }) {
   }, [product.id])
 
   const firstDate = rows?.length ? rows[0].date : stats.priceHistory.firstDate || 'the first snapshot'
+  const priced = rows?.filter((row) => row.price !== null) || []
 
   return (
     <section className="card price-history-card">
@@ -42,8 +45,8 @@ function PriceHistory({ product, stats }: { product: Product; stats: Stats }) {
       ) : rows.length >= 2 ? (
         <>
           <div className="price-history-facts">
-            <span>Lowest {money(Math.min(...rows.filter((row) => row.price !== null).map((row) => row.price as number)))}</span>
-            <span>Highest {money(Math.max(...rows.filter((row) => row.price !== null).map((row) => row.price as number)))}</span>
+            <span>Lowest {money(Math.min(...priced.map((row) => row.price as number)))}</span>
+            <span>Highest {money(Math.max(...priced.map((row) => row.price as number)))}</span>
             <span>{rows.length} snapshots</span>
           </div>
           <Suspense fallback={<div className="price-history-chart loading" />}>
@@ -64,22 +67,40 @@ function PriceHistory({ product, stats }: { product: Product; stats: Stats }) {
   )
 }
 
-function ChipGroup({ title, items }: { title: string; items: string[] }) {
+function ChipLink({ to, label, title }: { to: string; label: string; title: string }) {
+  return (
+    <Link className="chip link-chip" to={to} title={title}>
+      {label}
+    </Link>
+  )
+}
+
+function ChipGroup({ title, items, buildLink, buildTitle }: { title: string; items: string[]; buildLink: (item: string) => string; buildTitle: (item: string) => string }) {
   if (!items.length) return null
   return (
     <section className="chip-group">
       <h2>{title}</h2>
       <div className="chips">
-        {items.map((item) => <span key={item} className="chip">{item}</span>)}
+        {items.map((item) => <ChipLink key={item} to={buildLink(item)} label={item} title={buildTitle(item)} />)}
       </div>
     </section>
   )
 }
 
-function Requirements({ product }: { product: Product }) {
-  if (!product.requirements.length && !product.additionalRequirements) return null
+function Requirements({ details }: { details: ProductDetails | null | undefined }) {
+  if (details === undefined) {
+    return (
+      <section className="chip-group">
+        <h2>System requirements</h2>
+        <p className="muted-line">Loading requirements.</p>
+      </section>
+    )
+  }
+  const requirements = details?.requirements || []
+  const additional = details?.additionalRequirements || null
+  if (!requirements.length && !additional) return null
   const groups = new Map<string, { minimum: string[]; recommended: string[] }>()
-  for (const requirement of product.requirements) {
+  for (const requirement of requirements) {
     const osName = requirement.os === 'windows' ? 'Windows' : (requirement.os === 'macos' || requirement.os === 'osx') ? 'macOS' : requirement.os === 'linux' ? 'Linux' : requirement.os
     if (!groups.has(osName)) groups.set(osName, { minimum: [], recommended: [] })
     const group = groups.get(osName)!
@@ -108,12 +129,31 @@ function Requirements({ product }: { product: Product }) {
           </div>
         ))}
       </div>
-      {product.additionalRequirements ? (
+      {additional ? (
         <div className="requirement-notes">
           <h3>Additional notes</h3>
-          <p>{product.additionalRequirements}</p>
+          <p>{additional}</p>
         </div>
       ) : null}
+    </section>
+  )
+}
+
+function ProductRow({ title, items, viewAll }: { title: string; items: Product[]; viewAll?: { count: number; to: string } }) {
+  if (!items.length) return null
+  return (
+    <section className="chip-group product-row">
+      <div className="row-heading">
+        <h2>{title}</h2>
+        {viewAll ? <Link to={viewAll.to} className="view-all">View all {integer(viewAll.count)}</Link> : null}
+      </div>
+      <CardScroller label={title}>
+        {items.map((item) => (
+          <div key={item.id} className="scroller-card">
+            <ProductCard product={item} />
+          </div>
+        ))}
+      </CardScroller>
     </section>
   )
 }
@@ -121,15 +161,70 @@ function Requirements({ product }: { product: Product }) {
 export function ProductPage({ products, stats, id }: { products: Product[]; stats: Stats; id: number }) {
   useRoute()
   const product = products.find((entry) => entry.id === id) || null
+  const [details, setDetails] = useState<ProductDetails | null | undefined>(undefined)
+  const [copied, setCopied] = useState(false)
+  const [copiedId, setCopiedId] = useState(false)
 
   useEffect(() => {
     document.title = product ? `${product.title} - GOG Data` : 'Product not found - GOG Data'
   }, [product])
 
+  useEffect(() => {
+    let cancelled = false
+    setDetails(undefined)
+    loadDetails().then((all) => {
+      if (!cancelled) setDetails(all[id] || null)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+      if (window.history.length > 1) window.history.back()
+      else navigate('/')
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const seriesRow = useMemo(() => {
+    if (!product?.seriesName) return { items: [] as Product[], total: 0 }
+    const matches = products
+      .filter((entry) => entry.id !== product.id && entry.seriesName === product.seriesName)
+      .sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'))
+    return { items: matches.slice(0, 24), total: matches.length }
+  }, [product, products])
+
+  const developerRow = useMemo(() => {
+    if (!product || !product.developers.length) return { items: [] as Product[], total: 0 }
+    const developer = product.developers[0]
+    const matches = products
+      .filter((entry) => entry.id !== product.id && entry.developers.includes(developer))
+      .sort((a, b) => {
+        const rank = (entry: Product) => entry.type === 'game' || entry.type === 'pack' ? 0 : 1
+        return rank(a) - rank(b) || b.reviews - a.reviews
+      })
+    const seriesIds = new Set(seriesRow.items.map((entry) => entry.id))
+    const unique = matches.filter((entry) => !seriesIds.has(entry.id))
+    const finalList = unique.length ? unique : matches
+    if (seriesRow.items.length && unique.length === 0) return { items: [] as Product[], total: 0 }
+    return { items: finalList.slice(0, 16), total: matches.length, developer }
+  }, [product, products, seriesRow])
+
+  const similar = useMemo(() => {
+    if (!product || (product.type !== 'game' && product.type !== 'pack')) return []
+    return similarGames(product, products)
+  }, [product, products])
+
   if (!product) {
     return (
       <div className="container narrow-state">
-        <h1>Product not found</h1>
+        <h1 id="page-heading" tabIndex={-1}>Product not found</h1>
         <p className="muted-line">This product id is not in the current snapshot.</p>
         <Link to="/" className="button secondary">Back to catalog</Link>
       </div>
@@ -137,15 +232,52 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
   }
 
   const status = statusLabel(product.releaseStatus)
-  const languageNames = product.languages.map((code) => languageName(code))
 
-  const facts: Array<{ label: string; value: string }> = [
-    { label: 'Release date', value: product.releaseDate || 'Unknown' },
+  const copy = async (text: string, which: 'link' | 'id') => {
+    try {
+      await navigator.clipboard.writeText(text)
+      if (which === 'link') {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1500)
+      } else {
+        setCopiedId(true)
+        window.setTimeout(() => setCopiedId(false), 1500)
+      }
+    } catch {
+      // clipboard unavailable
+    }
+  }
+
+  const year = product.releaseDate ? product.releaseDate.slice(0, 4) : null
+
+  const facts: Array<{ label: string; value: ReactNode }> = [
+    {
+      label: 'Release date',
+      value: year ? (
+        <Link className="cell-link" to={`/advanced?from=${year}-01-01&to=${year}-12-31`} title={`Search games released in ${year}`}>{product.releaseDate}</Link>
+      ) : 'Unknown',
+    },
     { label: 'GOG release date', value: product.storeReleaseDate || 'Unknown' },
     { label: 'Rating', value: product.rating === null ? 'Unrated' : `${product.rating.toFixed(1)} from ${integer(product.reviews)} reviews` },
     { label: 'Download size', value: sizeText(product.sizeMb) },
     { label: 'Languages', value: product.languages.length ? `${product.languages.length}` : 'Unknown' },
-    { label: 'Series', value: product.seriesName || 'None' },
+    {
+      label: 'Series',
+      value: product.seriesName ? (
+        <Link className="cell-link" to={`/advanced?series=${encodeURIComponent(product.seriesName)}`} title={`Search the ${product.seriesName} series`}>{product.seriesName}</Link>
+      ) : 'None',
+    },
+    {
+      label: 'Product ID',
+      value: (
+        <span className="fact-copy">
+          {product.id}
+          <button type="button" className="copy-button" title={copiedId ? 'Copied' : 'Copy product id'} aria-label={copiedId ? 'Copied' : 'Copy product id'} onClick={() => copy(String(product.id), 'id')}>
+            <Copy size={13} />
+          </button>
+        </span>
+      ),
+    },
   ]
 
   const links: Array<{ url: string | null; label: string; icon: ReactNode }> = [
@@ -153,6 +285,12 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
     { url: product.protonDbUrl, label: 'ProtonDB', icon: <SiProtondb size={16} /> },
     { url: product.supportUrl, label: 'GOG support', icon: <LifeBuoy size={16} /> },
     { url: product.forumUrl, label: 'GOG forum', icon: <MessageSquare size={16} /> },
+  ]
+
+  const platformLinks: Array<{ supported: boolean; os: string; label: string; icon: ReactNode }> = [
+    { supported: product.windows, os: 'windows', label: 'Windows', icon: <Monitor size={16} /> },
+    { supported: product.macos, os: 'macos', label: 'macOS', icon: <SiApple size={16} /> },
+    { supported: product.linux, os: 'linux', label: 'Linux', icon: <SiLinux size={16} /> },
   ]
 
   return (
@@ -167,7 +305,7 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
         <aside className="product-aside">
           <div className="product-cover">
             {product.cover ? (
-              <img src={product.cover} alt={`${product.title} cover`} referrerPolicy="no-referrer" width={280} height={373} />
+              <CoverImage product={product} width={280} height={373} eager />
             ) : (
               <span className="cover-fallback large" aria-hidden="true">{product.title.slice(0, 1)}</span>
             )}
@@ -202,16 +340,42 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
         </aside>
 
         <div className="product-main">
-          <h1>{product.title}</h1>
+          <div className="product-title-row">
+            <h1 id="page-heading" tabIndex={-1}>{product.title}</h1>
+            <button type="button" className="icon-button" title={copied ? 'Copied' : 'Copy link to this page'} aria-label={copied ? 'Copied' : 'Copy link to this page'} onClick={() => copy(window.location.href, 'link')}>
+              <Copy size={17} />
+            </button>
+          </div>
           <p className="product-byline">
-            <span className="muted-label">Developers</span> {product.developers.join(', ') || 'Unknown'}
-            <span className="muted-label">Publishers</span> {product.publishers.join(', ') || 'Unknown'}
+            <span className="muted-label">Developers</span>
+            {product.developers.length ? product.developers.map((dev, index) => (
+              <span key={dev}>
+                {index > 0 ? ', ' : ''}
+                <Link className="cell-link" to={`/advanced?dev=${encodeURIComponent(dev)}`} title={`Search games by ${dev}`}>{dev}</Link>
+              </span>
+            )) : 'Unknown'}
+            <span className="muted-label">Publishers</span>
+            {product.publishers.length ? product.publishers.map((pub, index) => (
+              <span key={pub}>
+                {index > 0 ? ', ' : ''}
+                <Link className="cell-link" to={`/advanced?pub=${encodeURIComponent(pub)}`} title={`Search games published by ${pub}`}>{pub}</Link>
+              </span>
+            )) : 'Unknown'}
           </p>
           <div className="meta-chips">
-            <span className="chip">{typeLabel(product.type)}</span>
+            <ChipLink to={`/?type=${product.type}`} label={typeLabel(product.type)} title={`Search ${typeLabel(product.type)} products`} />
             {status ? <span className="chip accent">{status}</span> : null}
-            <PlatformIcons product={product} size={16} />
-            {product.ageRatings.map((rating) => <AgeBadge key={rating} rating={rating} />)}
+            {platformLinks.filter((platform) => platform.supported).map((platform) => (
+              <Link key={platform.os} className="chip link-chip platform-chip" to={`/?os=${platform.os}`} title={`Search ${platform.label} games`}>
+                {platform.icon}
+                <span className="visually-hidden">{platform.label}</span>
+              </Link>
+            ))}
+            {product.ageRatings.map((rating) => (
+              <Link key={rating} to={`/advanced?age=${encodeURIComponent(rating)}`} title={`Search games rated ${rating}`} className="age-link">
+                <AgeBadge rating={rating} />
+              </Link>
+            ))}
           </div>
 
           <dl className="facts-grid">
@@ -225,19 +389,35 @@ export function ProductPage({ products, stats, id }: { products: Product[]; stat
 
           <PriceHistory product={product} stats={stats} />
 
-          <ChipGroup title="Genres" items={product.genres} />
-          <ChipGroup title="Tags" items={product.tags} />
-          <ChipGroup title="Features" items={product.features} />
-          <ChipGroup title="Technologies" items={product.technologies} />
+          <ProductRow
+            title={`More in ${product.seriesName}`}
+            items={product.seriesName ? seriesRow.items : []}
+            viewAll={seriesRow.total > seriesRow.items.length ? { count: seriesRow.total, to: `/advanced?series=${encodeURIComponent(product.seriesName || '')}` } : undefined}
+          />
+          <ProductRow
+            title={`More from ${product.developers[0] || ''}`}
+            items={product.developers.length ? developerRow.items : []}
+            viewAll={developerRow.total > developerRow.items.length ? { count: developerRow.total, to: `/advanced?dev=${encodeURIComponent(product.developers[0] || '')}` } : undefined}
+          />
+          <ProductRow title="Similar games" items={similar} />
 
-          {languageNames.length ? (
+          <ChipGroup title="Genres" items={product.genres} buildLink={(item) => `/?genre=${encodeURIComponent(item)}`} buildTitle={(item) => `Search ${item} games`} />
+          <ChipGroup title="Tags" items={product.tags} buildLink={(item) => `/advanced?tag=${encodeURIComponent(item)}`} buildTitle={(item) => `Search games tagged ${item}`} />
+          <ChipGroup title="Features" items={product.features} buildLink={(item) => `/advanced?feature=${encodeURIComponent(item)}`} buildTitle={(item) => `Search games with ${item}`} />
+          <ChipGroup title="Technologies" items={product.technologies} buildLink={(item) => `/advanced?tech=${encodeURIComponent(item)}`} buildTitle={(item) => `Search games using ${item}`} />
+
+          {product.languages.length ? (
             <section className="chip-group">
               <h2>Languages</h2>
-              <p className="language-list">{languageNames.join(', ')}</p>
+              <div className="chips">
+                {product.languages.map((code) => (
+                  <ChipLink key={code} to={`/advanced?lang=${encodeURIComponent(code)}`} label={languageName(code)} title={`Search games in ${languageName(code)}`} />
+                ))}
+              </div>
             </section>
           ) : null}
 
-          <Requirements product={product} />
+          <Requirements details={details} />
         </div>
       </div>
     </div>

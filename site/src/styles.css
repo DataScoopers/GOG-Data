@@ -1354,3 +1354,323 @@ h1, h2, h3, h4, p {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Round two additions */
+
+.select-wrap {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+}
+
+.select-wrap select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 32px 0 12px;
+  width: 100%;
+}
+
+.select-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.filter-field .select-wrap select,
+.sort-control .select-wrap select,
+.field .select-wrap select {
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.field .select-wrap select {
+  height: 36px;
+  font-size: 14px;
+}
+
+.sort-control .select-wrap {
+  width: auto;
+}
+
+.sort-control .select-wrap select {
+  width: auto;
+  min-width: 150px;
+}
+
+.filter-field {
+  min-width: 0;
+}
+
+.filter-field select {
+  min-width: 130px;
+}
+
+/* Clickable chips */
+
+.link-chip {
+  text-decoration: none;
+}
+
+.link-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.platform-chip {
+  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.age-link {
+  text-decoration: none;
+  display: inline-flex;
+}
+
+.age-link:hover .age-badge {
+  border-color: var(--accent);
+}
+
+.age-link:hover .age-value {
+  color: var(--accent);
+}
+
+.cell-link {
+  color: inherit;
+}
+
+.cell-link:hover {
+  color: var(--accent);
+}
+
+/* Active filter chips */
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.filter-pill:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .filter-pill:hover {
+  color: #0f1115;
+}
+
+.clear-all {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 3px 6px;
+}
+
+.clear-all:hover {
+  color: var(--text);
+}
+
+/* Presets row */
+
+.catalog-presets {
+  margin-bottom: 14px;
+}
+
+a.chip-button {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+a.chip-button:hover {
+  text-decoration: none;
+}
+
+.chip-button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Card scroller rows */
+
+.card-scroller {
+  position: relative;
+}
+
+.scroller-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+
+.scroller-card {
+  flex: 0 0 140px;
+  width: 140px;
+  scroll-snap-align: start;
+}
+
+.scroller-card .product-card {
+  height: 100%;
+}
+
+.scroll-button {
+  position: absolute;
+  top: 40%;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-soft);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.scroll-button.left {
+  left: -8px;
+}
+
+.scroll-button.right {
+  right: -8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .scroll-button {
+    display: inline-flex;
+  }
+}
+
+.row-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.row-heading h2 {
+  margin-bottom: 0;
+}
+
+.view-all {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Product title row, copy buttons */
+
+.product-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.product-title-row h1 {
+  flex: 1;
+}
+
+.product-title-row .icon-button {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.fact-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.copy-button {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  display: inline-flex;
+}
+
+.copy-button:hover {
+  color: var(--accent);
+}
+
+/* Skip link */
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 14px;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+/* Route loading keeps height */
+
+.route-loading {
+  min-height: 60vh;
+  padding-top: 64px;
+}
+
+/* Clickable chart bars */
+
+.clickable-bar,
+.clickable-chart {
+  cursor: pointer;
+}
+
+/* Performance: skip rendering offscreen rows */
+
+.product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
+}
+
+.product-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 53px;
+}

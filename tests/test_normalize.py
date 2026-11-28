@@ -275,3 +275,7 @@ def test_export_site_data(tmp_path):
     products_path = tmp_path / "site" / "public" / "data" / "products.json"
     assert products_path.exists()
     assert b'"snapshotDate":"2026-01-02"' in products_path.read_bytes()
+    assert b'"requirements"' not in products_path.read_bytes()
+    details_path = tmp_path / "site" / "public" / "data" / "details.json"
+    assert details_path.exists()
+    assert b'"requirements"' in details_path.read_bytes()

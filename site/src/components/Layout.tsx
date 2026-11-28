@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChartColumn, Download, LayoutGrid, Monitor, Moon, SlidersHorizontal, Sun } from 'lucide-react'
 import { SiGithub } from '@icons-pack/react-simple-icons'
 import { Link, useRoute } from '../router'
+import { loadPriceHistory } from '../data'
 
 type ThemePreference = 'auto' | 'light' | 'dark'
 const THEME_KEY = 'gog-data-theme'
@@ -54,9 +55,26 @@ const NAV_TABS = [
   { to: '/advanced', label: 'Advanced search', icon: SlidersHorizontal },
 ]
 
+function prefetchInsights() {
+  import('../pages/Insights')
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { path } = useRoute()
   const { preference, cycle } = useTheme()
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback ? window.requestIdleCallback(() => { loadPriceHistory() }, { timeout: 4000 }) : window.setTimeout(() => { loadPriceHistory() }, 2000)
+    return () => {
+      if (window.cancelIdleCallback && typeof idle === 'number') window.cancelIdleCallback(idle)
+      else window.clearTimeout(idle as number)
+    }
+  }, [])
+
+  useEffect(() => {
+    const heading = document.getElementById('page-heading')
+    if (heading) heading.focus({ preventScroll: true })
+  }, [path])
   const resolvedTheme = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   const nextTheme = preference === 'auto' ? (resolvedTheme === 'dark' ? 'light' : 'dark') : preference === 'light' ? 'dark' : 'auto'
 
@@ -67,6 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#results">Skip to results</a>
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand">GOG Data</Link>
@@ -75,7 +94,7 @@ export function Layout({ children }: { children: ReactNode }) {
               const Icon = tab.icon
               const active = tabActive(tab.to)
               return (
-                <Link key={tab.to} to={tab.to} className={`nav-tab${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
+                <Link key={tab.to} to={tab.to} className={`nav-tab${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined} onMouseEnter={tab.to === '/insights' ? prefetchInsights : undefined} onFocus={tab.to === '/insights' ? prefetchInsights : undefined}>
                   <Icon size={17} aria-hidden="true" />
                   <span className="nav-label">{tab.label}</span>
                 </Link>
