@@ -102,10 +102,10 @@ export function Layout({ children }: { children: ReactNode }) {
             })}
           </nav>
           <div className="nav-actions">
-            <a className="icon-button" href="https://github.com/Sudo-Ivan/GOG-Data" target="_blank" rel="noreferrer" title="GitHub repository" aria-label="GitHub repository">
+            <a className="icon-button" href="https://github.com/DataScoopers/GOG-Data" target="_blank" rel="noreferrer" title="GitHub repository" aria-label="GitHub repository">
               <SiGithub size={18} />
             </a>
-            <a className="icon-button" href="https://github.com/Sudo-Ivan/GOG-Data/releases/latest" target="_blank" rel="noreferrer" title="Download dataset" aria-label="Download dataset">
+            <a className="icon-button" href="https://github.com/DataScoopers/GOG-Data/releases/latest" target="_blank" rel="noreferrer" title="Download dataset" aria-label="Download dataset">
               <Download size={18} />
             </a>
             <button className="icon-button" type="button" onClick={cycle} title={`Theme: ${preference}. Switch to ${nextTheme}.`} aria-label={`Theme: ${preference}. Switch to ${nextTheme}.`}>
@@ -123,10 +123,10 @@ export function Layout({ children }: { children: ReactNode }) {
           </p>
           <p>Long descriptions, review text, changelogs, and downloaded media are not redistributed.</p>
           <p className="footer-links">
-            <a href="https://github.com/Sudo-Ivan/GOG-Data" target="_blank" rel="noreferrer">Repository</a>
-            <a href="https://github.com/Sudo-Ivan/GOG-Data/releases/latest" target="_blank" rel="noreferrer">Releases</a>
-            <a href="https://github.com/Sudo-Ivan/GOG-Data/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a>
-            <a href="https://github.com/Sudo-Ivan/GOG-Data/blob/main/DATA_LICENSE.md" target="_blank" rel="noreferrer">Data license</a>
+            <a href="https://github.com/DataScoopers/GOG-Data" target="_blank" rel="noreferrer">Repository</a>
+            <a href="https://github.com/DataScoopers/GOG-Data/releases/latest" target="_blank" rel="noreferrer">Releases</a>
+            <a href="https://github.com/DataScoopers/GOG-Data/blob/master/LICENSE" target="_blank" rel="noreferrer">License</a>
+            <a href="https://github.com/DataScoopers/GOG-Data/blob/master/DATA_LICENSE.md" target="_blank" rel="noreferrer">Data license</a>
           </p>
         </div>
       </footer>
